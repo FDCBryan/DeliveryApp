@@ -7,6 +7,9 @@ final class AppSession {
     let auth: any AuthRepository
     let stores: any StoreRepository
     let orders: any OrderRepository
+    /// True when the demo accounts exist (sample data, or the seeded local emulator).
+    /// The real Firebase project has no demo accounts, so their buttons are hidden there.
+    let hasDemoAccounts: Bool
     private(set) var user: AppUser?
     /// True until `restore()` has checked for a sign-in from a previous launch.
     private(set) var isRestoring = true
@@ -15,10 +18,11 @@ final class AppSession {
     /// Pre-fills the next checkout.
     private(set) var lastDeliveryAddress: Address?
 
-    init(auth: any AuthRepository, stores: any StoreRepository, orders: any OrderRepository) {
+    init(auth: any AuthRepository, stores: any StoreRepository, orders: any OrderRepository, hasDemoAccounts: Bool = false) {
         self.auth = auth
         self.stores = stores
         self.orders = orders
+        self.hasDemoAccounts = hasDemoAccounts
         self.user = auth.currentUser
     }
 
@@ -80,7 +84,8 @@ final class AppSession {
         let session = AppSession(
             auth: auth,
             stores: InMemoryStoreRepository(stores: MockData.stores, menuItems: MockData.menuItems),
-            orders: InMemoryOrderRepository(seed: MockData.orders())
+            orders: InMemoryOrderRepository(seed: MockData.orders()),
+            hasDemoAccounts: true
         )
         session.user = user
         session.isRestoring = false

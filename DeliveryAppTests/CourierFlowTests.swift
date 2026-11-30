@@ -63,7 +63,7 @@ struct CourierSessionTests {
 
         try await signIn(session, as: .courier)
         var available = session.orders.availableOrders().makeAsyncIterator()
-        #expect(await available.next()?.contains { $0.id == placed.id } == true)
+        #expect(try await available.next()?.contains { $0.id == placed.id } == true)
 
         let accepted = try await session.acceptOrder(id: placed.id)
         #expect(accepted.courierID == MockData.courier.id)
@@ -72,7 +72,7 @@ struct CourierSessionTests {
 
         try await signIn(session, as: .customer)
         var mine = session.orders.order(id: placed.id).makeAsyncIterator()
-        let seen = try #require(await mine.next() ?? nil)
+        let seen = try #require(try await mine.next() ?? nil)
         #expect(seen.status == .delivered)
         #expect(seen.courierName == MockData.courier.name)
     }
@@ -113,7 +113,7 @@ struct CourierSessionTests {
 
         try await signIn(session, as: .courier)
         var available = session.orders.availableOrders().makeAsyncIterator()
-        #expect(await available.next()?.contains { $0.id == order.id } == false)
+        #expect(try await available.next()?.contains { $0.id == order.id } == false)
         await #expect(throws: OrderError.noLongerAvailable) {
             try await session.acceptOrder(id: order.id)
         }

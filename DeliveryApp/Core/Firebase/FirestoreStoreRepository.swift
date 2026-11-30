@@ -1,13 +1,18 @@
 import FirebaseFirestore
 import Foundation
 
-/// Stores in `stores/{storeID}`, menus in `stores/{storeID}/menu/{itemID}`.
-/// Read-only from the app; stores and menus are written by the seed script (later: store owners).
+/// Stores in `stores/{storeID}`, menus in `stores/{storeID}/menu/{itemID}`, logos in
+/// `storeLogos/{storeID}`. Read-only from the app; written by the web admin portal
+/// (admin-portal/) or the seed script.
 final class FirestoreStoreRepository: StoreRepository {
     private let stores: CollectionReference
+    private let logos: CollectionReference
+    /// Logos already downloaded this session, keyed by "storeID#version".
+    private var logoCache: [String: Data] = [:]
 
     init(db: Firestore) {
         self.stores = db.collection(FirestorePath.stores)
+        self.logos = db.collection(FirestorePath.storeLogos)
     }
 
     func openStores() async throws -> [Store] {
@@ -20,5 +25,14 @@ final class FirestoreStoreRepository: StoreRepository {
             .order(by: "sortOrder")
             .getDocuments()
         return FirestoreCoding.decodeAll(MenuItem.self, from: snapshot.documents)
+    }
+
+    func logo(storeID: String, version: Int) async throws -> Data? {
+        let key = "\(storeID)#\(version)"
+        if let cached = logoCache[key] { return cached }
+        let snapshot = try await logos.document(storeID).getDocument()
+        guard let data = snapshot.get("image") as? Data else { return nil }
+        logoCache[key] = data
+        return data
     }
 }

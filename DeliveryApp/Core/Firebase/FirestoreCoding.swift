@@ -7,6 +7,8 @@ nonisolated enum FirestorePath {
     static let stores = "stores"
     static let menu = "menu"
     static let orders = "orders"
+    /// storeLogos/{storeID}: { image: bytes (≤ 200 KB), contentType, version }
+    static let storeLogos = "storeLogos"
     /// Field on `users/{uid}` holding the courier's current delivery, written in the
     /// same transaction that accepts an order, so a courier can't hold two at once.
     static let activeOrderID = "activeOrderID"
@@ -42,6 +44,48 @@ nonisolated enum FirestoreCoding {
                 #endif
                 return nil
             }
+        }
+    }
+}
+
+/// A Firestore failure in words a user can act on. The original message (which for a
+/// missing index includes the link to create it) is printed to the Debug log by the caller.
+nonisolated enum BackendError: Error, Equatable, LocalizedError {
+    case missingIndex
+    case permissionDenied
+    case offline
+    case other(String)
+
+    /// Firestore error codes (FIRFirestoreErrorDomain), see FirestoreErrorCode.Code.
+    private static let domain = "FIRFirestoreErrorDomain"
+    private static let permissionDeniedCode = 7
+    private static let failedPreconditionCode = 9
+    private static let unavailableCode = 14
+
+    init(_ error: Error) {
+        let nsError = error as NSError
+        guard nsError.domain == Self.domain else {
+            self = .other(error.localizedDescription)
+            return
+        }
+        switch nsError.code {
+        case Self.failedPreconditionCode where nsError.localizedDescription.localizedCaseInsensitiveContains("index"):
+            self = .missingIndex
+        case Self.permissionDeniedCode:
+            self = .permissionDenied
+        case Self.unavailableCode:
+            self = .offline
+        default:
+            self = .other(error.localizedDescription)
+        }
+    }
+
+    var errorDescription: String? {
+        switch self {
+        case .missingIndex: "This list isn't ready on the server yet (a database index is still missing or building). Try again in a few minutes."
+        case .permissionDenied: "You don't have access to these orders."
+        case .offline: "Can't reach the server. Check your connection and try again."
+        case let .other(message): message
         }
     }
 }

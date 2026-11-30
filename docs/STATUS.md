@@ -1,17 +1,17 @@
 # DeliveryApp — Project Status
 
-Last updated: 2026-11-30 · Branch: `claude/vigilant-fermi-f7d385`
+Last updated: 2026-11-30 · Branch: `claude/admin-portal`
 
 DeliveryApp is one iOS app with two roles: **customers** order food from many stores, and **couriers** deliver it. Each order comes from one store. The full plan, with data models, order rules, the Firebase layout and milestones, is in [PLAN.md](PLAN.md).
 
-**Where it stands:** milestones M1–M3 are built and run on **in-memory sample data**. The M4 Firebase backend is written but not connected yet: it needs your Firebase project, or the local emulator, before it can run. Until then the app behaves as before: nothing is shared between devices and everything resets when the app restarts. See [M4-FIREBASE.md](M4-FIREBASE.md).
+**Where it stands:** milestones M1–M3 are built. The app is connected to the Firebase project `deliveryapp-acec8`, and runs on sample data when there's no `GoogleService-Info.plist`. Stores, logos and menus are managed in the **admin portal** web app ([ADMIN-PORTAL.md](ADMIN-PORTAL.md)), and the real project has no stores yet. See [M4-FIREBASE.md](M4-FIREBASE.md).
 
 | Milestone | Status |
 |---|---|
 | M1 — Foundation (models, data layer, sign-in, roles, tests) | ✅ Done |
 | M2 — Customer flow (browse → cart → checkout → track → cancel) | ✅ Done, checked on the simulator |
 | M3 — Courier flow (available → accept → picked up → delivered) | ✅ Done, checked on the simulator |
-| M4 — Firebase backend | 🚧 Code written and unit-tested · not yet run against Firebase · waiting on bundle ID and Firebase project |
+| M4 — Firebase backend | 🚧 App connected to Firebase · admin portal works against the emulator · rules, indexes and stores not yet deployed to the real project |
 | M5 — Polish and TestFlight | ⏳ Not started |
 | Later — store owners, notifications, maps, payments, … | ⏳ Not started |
 
@@ -111,12 +111,15 @@ The full checklist and setup steps are in [M4-FIREBASE.md](M4-FIREBASE.md). Done
 - [x] Seed script: stores, menus, demo accounts and orders into the emulator, or stores and menus only into the real project.
 
 Still to do:
-- [ ] **You:** choose the bundle ID, create the Firebase project, and add `GoogleService-Info.plist`.
-- [ ] Deploy rules and indexes, and seed the stores.
-- [ ] Run end to end against the emulator, then on two simulators (customer and courier) with live updates.
+- [x] Firebase project `deliveryapp-acec8` created; the app reads `GoogleService-Info.plist` (kept out of git for now).
+- [x] **Admin portal** (`admin-portal/`): dashboard, stores, logos and menus, for admins listed in `admins/{uid}`. See [ADMIN-PORTAL.md](ADMIN-PORTAL.md).
+- [x] Portal → app checked end to end on the emulator: a store, logo and menu made as an admin appear in the customer app.
+- [ ] **You:** `firebase login`, deploy rules and indexes, register the portal's web app, and add your `admins/{uid}` document (steps in ADMIN-PORTAL.md).
+- [ ] Add the real stores through the portal.
+- [ ] Run on two simulators (customer and courier) with live updates against the real project.
 - [ ] Security-rules tests against the emulator.
 - [ ] **Re-check prices on the server** with a Cloud Function. The cart keeps the price from when an item was added, and the rules can't add up item lines.
-- [ ] **Logo upload** to Cloud Storage under `stores/{storeID}/logo`, with the same checks as `StoreDraft`. The Storage rules are written but closed until the store-owner role exists.
+- [x] **Logo upload:** stored as bytes in Firestore (`storeLogos/{storeID}`, ≤ 200 KB, JPEG or PNG), so no Cloud Storage or paid plan is needed.
 
 ### M5 — Polish and release
 - [ ] A real app icon (the asset catalog slot is empty).
@@ -126,7 +129,7 @@ Still to do:
 - [ ] TestFlight build.
 
 ### Later (after v1)
-- [ ] **Store-owner role and store onboarding:** owner sign-up, a create-store form using `StoreDraft` (logo required), menu editing, and accepting or preparing orders. This adds the statuses `preparing` and `readyForPickup`.
+- [ ] **Store-owner role and store onboarding (step 2 of the portal plan):** owner sign-up with admin approval, a create-store form using `StoreDraft` (logo required), menu editing, and accepting or preparing orders. This adds the statuses `preparing` and `readyForPickup`.
 - [ ] Push notifications, e.g. "courier accepted", "order delivered", "new order nearby" (APNs + Cloud Functions).
 - [ ] Live courier location on a map for the customer.
 - [ ] Online payment (currently cash on delivery only).
@@ -140,14 +143,14 @@ Still to do:
 ### Open questions (decisions needed — PLAN.md §10)
 1. **Currency and region**, and whether the delivery fee is flat per store or by distance. Prices currently show **USD as a placeholder**.
 2. Can anyone sign up as a courier, or must couriers be approved first?
-3. **Bundle ID.** This blocks M4, because Firebase registers the app by bundle ID.
-4. Real store and menu data, or keep the sample data for now?
+3. ~~Bundle ID~~: kept as `com.DeliveryApp.DeliveryApp` for now; Firebase is registered with it.
+4. ~~Real store data~~: real stores are added through the admin portal.
 5. Delivery address as typed text only, or picked on a map?
 
 ---
 
 ## 4. Known limitations of the current build
-- **Sample data until Firebase is connected.** Without a Firebase project (or the emulator), orders, carts and accounts are lost when the app restarts, and nothing is shared between devices.
+- **Sample data without Firebase.** Without `GoogleService-Info.plist` (or the emulator), orders, carts and accounts are lost when the app restarts, and nothing is shared between devices.
 - **Demo accounts are fake.** Their sign-in buttons appear only in Debug builds.
 - **The cart lives only while the app is open,** and it's cleared on sign-out.
 - **A courier can't un-accept an order** or report a problem; there's no support flow.

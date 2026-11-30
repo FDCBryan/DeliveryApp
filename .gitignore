@@ -26,3 +26,9 @@ node_modules/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+# Local test credentials, never commit
+*.local.txt
+
+# Firebase CLI deploy cache
+.firebase/

@@ -8,11 +8,18 @@ struct ActiveDeliveryView: View {
     @State private var active: Order?
     @State private var justCompleted: Order?
     @State private var hasLoaded = false
+    @State private var loadError: String?
 
     var body: some View {
         NavigationStack {
             Group {
-                if let active {
+                if let loadError {
+                    LoadFailedView(title: "Couldn't load your delivery", message: loadError) {
+                        self.loadError = nil
+                        router.reloadToken += 1
+                    }
+                    .navigationTitle("Active")
+                } else if let active {
                     OrderDetailView(orderID: active.id)
                 } else if let justCompleted {
                     completion(justCompleted)
@@ -30,17 +37,21 @@ struct ActiveDeliveryView: View {
                     ProgressView()
                 }
             }
-            .task(id: session.user?.id) {
+            .task(id: "\(session.user?.id ?? "-")/\(router.reloadToken)") {
                 guard let user = session.user else { return }
-                for await orders in session.orders.courierOrders(courierID: user.id) {
-                    let current = orders.first(where: \.status.isActive)
-                    if let previous = active, current?.id != previous.id,
-                       let finished = orders.first(where: { $0.id == previous.id }), finished.status == .delivered {
-                        justCompleted = finished
+                do {
+                    for try await orders in session.orders.courierOrders(courierID: user.id) {
+                        let current = orders.first(where: \.status.isActive)
+                        if let previous = active, current?.id != previous.id,
+                           let finished = orders.first(where: { $0.id == previous.id }), finished.status == .delivered {
+                            justCompleted = finished
+                        }
+                        if current != nil { justCompleted = nil }
+                        active = current
+                        hasLoaded = true
                     }
-                    if current != nil { justCompleted = nil }
-                    active = current
-                    hasLoaded = true
+                } catch {
+                    loadError = error.localizedDescription
                 }
             }
         }
@@ -66,8 +77,10 @@ struct ActiveDeliveryView: View {
 /// Finished deliveries (delivered or cancelled), newest first, with a short summary.
 struct DeliveryHistoryView: View {
     @Environment(AppSession.self) private var session
+    @Environment(CourierRouter.self) private var router
     @State private var orders: [Order] = []
     @State private var hasLoaded = false
+    @State private var loadError: String?
 
     private var delivered: [Order] { orders.filter { $0.status == .delivered } }
 
@@ -91,17 +104,26 @@ struct DeliveryHistoryView: View {
                 }
             }
             .overlay {
-                if hasLoaded && orders.isEmpty {
+                if let loadError {
+                    LoadFailedView(title: "Couldn't load your history", message: loadError) {
+                        self.loadError = nil
+                        router.reloadToken += 1
+                    }
+                } else if hasLoaded && orders.isEmpty {
                     ContentUnavailableView("No deliveries yet", systemImage: "clock")
                 }
             }
             .navigationTitle("History")
             .navigationDestination(for: String.self) { OrderDetailView(orderID: $0) }
-            .task(id: session.user?.id) {
+            .task(id: "\(session.user?.id ?? "-")/\(router.reloadToken)") {
                 guard let user = session.user else { return }
-                for await value in session.orders.courierOrders(courierID: user.id) {
-                    orders = value.filter { !$0.status.isActive }
-                    hasLoaded = true
+                do {
+                    for try await value in session.orders.courierOrders(courierID: user.id) {
+                        orders = value.filter { !$0.status.isActive }
+                        hasLoaded = true
+                    }
+                } catch {
+                    loadError = error.localizedDescription
                 }
             }
         }
@@ -109,5 +131,7 @@ struct DeliveryHistoryView: View {
 }
 
 #Preview {
-    DeliveryHistoryView().environment(AppSession.mock(signedInAs: MockData.courier))
+    DeliveryHistoryView()
+        .environment(AppSession.mock(signedInAs: MockData.courier))
+        .environment(CourierRouter())
 }

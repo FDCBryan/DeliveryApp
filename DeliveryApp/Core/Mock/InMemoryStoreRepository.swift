@@ -16,4 +16,9 @@ final class InMemoryStoreRepository: StoreRepository {
     func menu(storeID: String) async throws -> [MenuItem] {
         menus[storeID, default: []]
     }
+
+    /// Sample stores have no logo images; they show their initials.
+    func logo(storeID: String, version: Int) async throws -> Data? {
+        nil
+    }
 }

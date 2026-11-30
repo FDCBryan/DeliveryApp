@@ -110,13 +110,13 @@ struct InMemoryOrderRepositoryTests {
 
     @Test func availableStreamUpdatesLive() async throws {
         var updates = repo.availableOrders().makeAsyncIterator()
-        #expect(await updates.next()?.isEmpty == true)
+        #expect(try await updates.next()?.isEmpty == true)
 
         let order = try await place()
-        #expect(await updates.next()?.map(\.id) == [order.id])
+        #expect(try await updates.next()?.map(\.id) == [order.id])
 
         _ = try await repo.accept(orderID: order.id, courier: Fixture.courier)
-        #expect(await updates.next()?.isEmpty == true)
+        #expect(try await updates.next()?.isEmpty == true)
     }
 
     @Test func customerAndCourierStreamsAreScoped() async throws {
@@ -125,12 +125,12 @@ struct InMemoryOrderRepositoryTests {
         _ = try await repo.accept(orderID: mine.id, courier: Fixture.courier)
 
         var customerUpdates = repo.customerOrders(customerID: Fixture.customer.id).makeAsyncIterator()
-        #expect(await customerUpdates.next()?.map(\.id) == [mine.id])
+        #expect(try await customerUpdates.next()?.map(\.id) == [mine.id])
 
         var courierUpdates = repo.courierOrders(courierID: Fixture.courier.id).makeAsyncIterator()
-        #expect(await courierUpdates.next()?.map(\.id) == [mine.id])
+        #expect(try await courierUpdates.next()?.map(\.id) == [mine.id])
 
         var otherCourierUpdates = repo.courierOrders(courierID: Fixture.otherCourier.id).makeAsyncIterator()
-        #expect(await otherCourierUpdates.next()?.isEmpty == true)
+        #expect(try await otherCourierUpdates.next()?.isEmpty == true)
     }
 }

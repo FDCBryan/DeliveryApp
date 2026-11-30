@@ -99,7 +99,7 @@ struct CheckoutTests {
         #expect(session.lastDeliveryAddress?.line == "9 Home Rd")
 
         var updates = session.orders.customerOrders(customerID: MockData.customer.id).makeAsyncIterator()
-        #expect(await updates.next()?.contains { $0.id == order.id } == true)
+        #expect(try await updates.next()?.contains { $0.id == order.id } == true)
     }
 
     @Test func failedCheckoutKeepsCart() async {
@@ -134,7 +134,7 @@ struct CheckoutTests {
         try await session.cancelOrder(id: order.id)
 
         var updates = session.orders.order(id: order.id).makeAsyncIterator()
-        #expect(await updates.next()??.status == .cancelled)
+        #expect(try await updates.next()??.status == .cancelled)
     }
 
     @Test func acceptedOrderShowsCourierContactAndCannotBeCancelled() async throws {

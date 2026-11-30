@@ -15,6 +15,8 @@ protocol AuthRepository: AnyObject {
 protocol StoreRepository: AnyObject {
     func openStores() async throws -> [Store]
     func menu(storeID: String) async throws -> [MenuItem]
+    /// Logo image bytes saved by the web portal, or nil if the store has none.
+    func logo(storeID: String, version: Int) async throws -> Data?
 }
 
 protocol OrderRepository: AnyObject {
@@ -29,10 +31,12 @@ protocol OrderRepository: AnyObject {
     func updateStatus(orderID: String, to status: OrderStatus, by user: AppUser) async throws -> Order
 
     /// Live streams: each emits the current value right away, then again on every change.
-    func customerOrders(customerID: String) -> AsyncStream<[Order]>
-    func availableOrders() -> AsyncStream<[Order]>
-    func courierOrders(courierID: String) -> AsyncStream<[Order]>
-    func order(id: String) -> AsyncStream<Order?>
+    /// A stream ends by throwing when it can't load (e.g. offline, missing index, no permission);
+    /// screens show the error and offer Retry, which starts a new stream.
+    func customerOrders(customerID: String) -> AsyncThrowingStream<[Order], Error>
+    func availableOrders() -> AsyncThrowingStream<[Order], Error>
+    func courierOrders(courierID: String) -> AsyncThrowingStream<[Order], Error>
+    func order(id: String) -> AsyncThrowingStream<Order?, Error>
 }
 
 /// Sign-up input after trimming and validation; shared by every `AuthRepository`.

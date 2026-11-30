@@ -1,15 +1,20 @@
 import SwiftUI
 
-/// Round store logo: the uploaded logo when there is one, otherwise the store's
-/// monogram on its own color, so every store is recognizable at a glance.
+/// Round store logo: the logo saved in the web portal (or at `logoURL`) when there is one,
+/// otherwise the store's monogram on its own color, so every store is recognizable at a glance.
 struct StoreLogo: View {
     let store: Store
     var size: CGFloat = 44
 
+    @Environment(AppSession.self) private var session
+    @State private var image: UIImage?
+
     var body: some View {
         ZStack {
             monogram
-            if let logoURL = store.logoURL {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else if let logoURL = store.logoURL {
                 AsyncImage(url: logoURL) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFill()
@@ -22,6 +27,15 @@ struct StoreLogo: View {
         .overlay(Circle().strokeBorder(.white, lineWidth: max(2, size / 22)))
         .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
         .accessibilityLabel("\(store.name) logo")
+        .task(id: store.logoVersion) {
+            // Falls back to the monogram on any failure.
+            guard let version = store.logoVersion,
+                  let data = try? await session.stores.logo(storeID: store.id, version: version) else {
+                image = nil
+                return
+            }
+            image = UIImage(data: data)
+        }
     }
 
     private var monogram: some View {
@@ -59,4 +73,5 @@ struct StoreLogo: View {
         ForEach(MockData.stores) { StoreLogo(store: $0) }
     }
     .padding()
+    .environment(AppSession.mock())
 }

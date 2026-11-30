@@ -46,22 +46,26 @@ final class FirestoreOrderRepository: OrderRepository {
 
     // MARK: Streams
 
-    func customerOrders(customerID: String) -> AsyncStream<[Order]> {
+    func customerOrders(customerID: String) -> AsyncThrowingStream<[Order], Error> {
         listen(orders.whereField("customerID", isEqualTo: customerID).order(by: "createdAt", descending: true))
     }
 
-    func availableOrders() -> AsyncStream<[Order]> {
+    func availableOrders() -> AsyncThrowingStream<[Order], Error> {
         listen(orders.whereField("status", isEqualTo: OrderStatus.placed.rawValue).order(by: "createdAt"))
     }
 
-    func courierOrders(courierID: String) -> AsyncStream<[Order]> {
+    func courierOrders(courierID: String) -> AsyncThrowingStream<[Order], Error> {
         listen(orders.whereField("courierID", isEqualTo: courierID).order(by: "updatedAt", descending: true))
     }
 
-    func order(id: String) -> AsyncStream<Order?> {
-        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+    func order(id: String) -> AsyncThrowingStream<Order?, Error> {
+        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let registration = orders.document(id).addSnapshotListener { snapshot, error in
-                if let error { Self.log(error, "order \(id)") }
+                if let error {
+                    Self.log(error, "order \(id)")
+                    continuation.finish(throwing: BackendError(error))
+                    return
+                }
                 guard let snapshot else { return }
                 continuation.yield(try? FirestoreCoding.decode(Order.self, from: snapshot))
             }
@@ -72,11 +76,16 @@ final class FirestoreOrderRepository: OrderRepository {
 
     // MARK: Private
 
-    private func listen(_ query: Query) -> AsyncStream<[Order]> {
-        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+    private func listen(_ query: Query) -> AsyncThrowingStream<[Order], Error> {
+        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let registration = query.addSnapshotListener { snapshot, error in
-                // A missing composite index shows up here with a link to create it.
-                if let error { Self.log(error, "order query") }
+                // Firestore stops a listener after an error, so end the stream and let the
+                // screen offer Retry. A missing index's "create it here" link goes to the log.
+                if let error {
+                    Self.log(error, "order query")
+                    continuation.finish(throwing: BackendError(error))
+                    return
+                }
                 guard let snapshot else { return }
                 continuation.yield(FirestoreCoding.decodeAll(Order.self, from: snapshot.documents))
             }
@@ -117,6 +126,18 @@ private extension FirestoreOrderRepository {
         var error: Error?
     }
 
+    /// The only order fields each step may change. firestore.rules enforces the same lists
+    /// (`accepting()` and `advancing()` / `cancelling()`), so keep them in step.
+    nonisolated static let acceptFields = ["status", "courierID", "courierName", "courierPhone", "updatedAt"]
+    nonisolated static let statusFields = ["status", "updatedAt"]
+
+    /// Just `keys` from the encoded order, for `updateData`. Re-saving the whole order
+    /// isn't safe: `createdAt` comes back from `Date` a microsecond off, and the rules
+    /// reject any write that touches a field outside the step's list.
+    nonisolated static func changedFields(_ keys: [String], of order: Order) throws -> [String: Any] {
+        try FirestoreCoding.encode(order).filter { keys.contains($0.key) }
+    }
+
     nonisolated static func acceptBlock(orderRef: DocumentReference, courierRef: DocumentReference, courier: AppUser) -> TransactionBlock {
         let failure = FailureBox()
         let body: (Transaction, NSErrorPointer) -> sending Any? = { transaction, errorPointer in
@@ -129,7 +150,7 @@ private extension FirestoreOrderRepository {
                 let active = try transaction.getDocument(courierRef).get(FirestorePath.activeOrderID) as? String
                 if let active, !active.isEmpty, active != order.id { throw OrderError.courierBusy }
 
-                transaction.setData(try FirestoreCoding.encode(accepted), forDocument: orderRef)
+                transaction.updateData(try Self.changedFields(Self.acceptFields, of: accepted), forDocument: orderRef)
                 transaction.setData([FirestorePath.activeOrderID: order.id], forDocument: courierRef, merge: true)
                 return accepted
             } catch {
@@ -150,7 +171,7 @@ private extension FirestoreOrderRepository {
                     throw OrderError.notFound
                 }
                 let moved = try order.moved(to: status, by: user, at: Date())
-                transaction.setData(try FirestoreCoding.encode(moved), forDocument: orderRef)
+                transaction.updateData(try Self.changedFields(Self.statusFields, of: moved), forDocument: orderRef)
                 // A finished delivery frees the courier for the next order.
                 if user.role == .courier, !moved.status.isActive {
                     transaction.setData([FirestorePath.activeOrderID: FieldValue.delete()],

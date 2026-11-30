@@ -9,6 +9,8 @@ final class CourierRouter {
 
     var tab = Tab.available
     var availablePath: [String] = []
+    /// Bumped by "Try again" on any courier screen; every courier order stream restarts.
+    var reloadToken = 0
 
     /// After accepting: leave the Available list and show the delivery.
     func showActiveDelivery() {
