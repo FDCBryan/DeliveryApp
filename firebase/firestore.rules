@@ -1,0 +1,123 @@
+rules_version = '2';
+
+// DeliveryApp security rules. They mirror the app's order rules
+// (Order.accepted / Order.moved, OrderStatus.canTransition) so a modified or
+// buggy client can't skip them. See docs/PLAN.md §5–6 and docs/M4-FIREBASE.md.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function myProfilePath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasRole(role) {
+      return signedIn() && exists(myProfilePath()) && get(myProfilePath()).data.role == role;
+    }
+
+    // Only these fields may differ between the stored order and the write.
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // The app omits courierID until an order is accepted.
+    function unassigned(data) {
+      return !('courierID' in data) || data.courierID == null;
+    }
+
+    // ── Users ────────────────────────────────────────────────────────────
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['id', 'role', 'name', 'phone'])
+        && request.resource.data.id == userId
+        && request.resource.data.role in ['customer', 'courier']
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.phone is string && request.resource.data.phone.size() > 0;
+
+      // Role is fixed at sign-up. Couriers write their own activeOrderID while
+      // accepting and finishing a delivery (same transaction as the order).
+      allow update: if signedIn() && request.auth.uid == userId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.id == resource.data.id;
+
+      allow delete: if false;
+    }
+
+    // ── Stores and menus: read-only from the app ─────────────────────────
+    // Written by the seed script (admin SDK); store owners come later.
+    match /stores/{storeId} {
+      allow read: if signedIn();
+      allow write: if false;
+
+      match /menu/{itemId} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+    }
+
+    // ── Orders ───────────────────────────────────────────────────────────
+    match /orders/{orderId} {
+      function storePath() {
+        return /databases/$(database)/documents/stores/$(request.resource.data.storeID);
+      }
+
+      // placed → accepted, by any courier, claiming it for themselves.
+      function accepting() {
+        return hasRole('courier')
+          && resource.data.status == 'placed' && unassigned(resource.data)
+          && request.resource.data.status == 'accepted'
+          && request.resource.data.courierID == request.auth.uid
+          && changedOnly(['status', 'courierID', 'courierName', 'courierPhone', 'updatedAt']);
+      }
+
+      // accepted → pickedUp → delivered, only by the assigned courier.
+      function advancing(from, to) {
+        return resource.data.get('courierID', null) == request.auth.uid
+          && resource.data.status == from
+          && request.resource.data.status == to
+          && changedOnly(['status', 'updatedAt']);
+      }
+
+      // placed → cancelled, only by the customer who placed it.
+      function cancelling() {
+        return resource.data.customerID == request.auth.uid
+          && resource.data.status == 'placed'
+          && request.resource.data.status == 'cancelled'
+          && changedOnly(['status', 'updatedAt']);
+      }
+
+      // Customer: own orders. Courier: orders assigned to them, plus any order
+      // still waiting for a courier (the Available list).
+      allow read: if signedIn() && (
+        resource.data.customerID == request.auth.uid
+        || resource.data.get('courierID', null) == request.auth.uid
+        || (hasRole('courier') && resource.data.status == 'placed'));
+
+      // NOTE: rules can't add up the item lines, so the subtotal itself is not
+      // re-checked here. A Cloud Function should recompute prices (STATUS.md, M4).
+      allow create: if hasRole('customer')
+        && request.resource.data.id == orderId
+        && request.resource.data.customerID == request.auth.uid
+        && request.resource.data.status == 'placed'
+        && unassigned(request.resource.data)
+        && request.resource.data.items.size() > 0
+        && exists(storePath())
+        && get(storePath()).data.isOpen == true
+        && request.resource.data.deliveryFee == get(storePath()).data.deliveryFee
+        && request.resource.data.total == request.resource.data.subtotal + request.resource.data.deliveryFee;
+
+      allow update: if signedIn() && (
+        accepting()
+        || advancing('accepted', 'pickedUp')
+        || advancing('pickedUp', 'delivered')
+        || cancelling());
+
+      allow delete: if false;
+    }
+  }
+}

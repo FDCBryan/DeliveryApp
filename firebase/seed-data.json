@@ -1,0 +1,611 @@
+{
+  "demoAccounts" : [
+    {
+      "email" : "customer@demo.test",
+      "password" : "demo-pass-1",
+      "user" : {
+        "id" : "user-customer-1",
+        "name" : "Ana Reyes",
+        "phone" : "555-0101",
+        "role" : "customer"
+      }
+    },
+    {
+      "email" : "courier@demo.test",
+      "password" : "demo-pass-1",
+      "user" : {
+        "id" : "user-courier-1",
+        "name" : "Ben Cruz",
+        "phone" : "555-0202",
+        "role" : "courier"
+      }
+    },
+    {
+      "email" : "carla@demo.test",
+      "password" : "demo-pass-1",
+      "user" : {
+        "id" : "user-customer-2",
+        "name" : "Carla Lim",
+        "phone" : "555-0303",
+        "role" : "customer"
+      }
+    }
+  ],
+  "exportedAt" : "2026-11-30T02:34:26Z",
+  "menuItems" : [
+    {
+      "category" : "Burgers",
+      "details" : "Beef patty, cheddar, lettuce, tomato, house sauce",
+      "id" : "burger-classic",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Classic Burger",
+      "price" : 899,
+      "sortOrder" : 0,
+      "storeID" : "store-burger"
+    },
+    {
+      "category" : "Burgers",
+      "details" : "Two smashed patties, double cheese, pickles, onions",
+      "id" : "burger-cheese",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Double Cheeseburger",
+      "price" : 1199,
+      "sortOrder" : 1,
+      "storeID" : "store-burger"
+    },
+    {
+      "category" : "Burgers",
+      "details" : "Buttermilk chicken, slaw, spicy mayo",
+      "id" : "burger-chicken",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Crispy Chicken Burger",
+      "price" : 999,
+      "sortOrder" : 2,
+      "storeID" : "store-burger"
+    },
+    {
+      "category" : "Sides",
+      "details" : "Skin-on fries with sea salt",
+      "id" : "burger-fries",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Fries",
+      "price" : 349,
+      "sortOrder" : 3,
+      "storeID" : "store-burger"
+    },
+    {
+      "category" : "Sides",
+      "details" : "Beer-battered, with ranch dip",
+      "id" : "burger-rings",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Onion Rings",
+      "price" : 449,
+      "sortOrder" : 4,
+      "storeID" : "store-burger"
+    },
+    {
+      "category" : "Drinks",
+      "details" : "Thick shake with real vanilla",
+      "id" : "burger-shake",
+      "isAvailable" : false,
+      "isPopular" : false,
+      "name" : "Vanilla Shake",
+      "price" : 499,
+      "sortOrder" : 5,
+      "storeID" : "store-burger"
+    },
+    {
+      "category" : "Drinks",
+      "details" : "330 ml can",
+      "id" : "burger-cola",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Cola",
+      "price" : 199,
+      "sortOrder" : 6,
+      "storeID" : "store-burger"
+    },
+    {
+      "category" : "Noodle Soups",
+      "details" : "Soy broth, chashu pork, egg, bamboo, scallion",
+      "id" : "noodle-ramen",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Shoyu Ramen",
+      "price" : 1299,
+      "sortOrder" : 0,
+      "storeID" : "store-noodle"
+    },
+    {
+      "category" : "Noodle Soups",
+      "details" : "Slow-cooked beef broth, rice noodles, herbs",
+      "id" : "noodle-pho",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Beef Pho",
+      "price" : 1349,
+      "sortOrder" : 1,
+      "storeID" : "store-noodle"
+    },
+    {
+      "category" : "Noodle Soups",
+      "details" : "Sesame-chili broth, minced pork, bok choy",
+      "id" : "noodle-tantan",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Spicy Tantanmen",
+      "price" : 1399,
+      "sortOrder" : 2,
+      "storeID" : "store-noodle"
+    },
+    {
+      "category" : "Small Plates",
+      "details" : "Pan-fried, with black vinegar dip",
+      "id" : "noodle-dumpling",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Pork Dumplings (6)",
+      "price" : 699,
+      "sortOrder" : 3,
+      "storeID" : "store-noodle"
+    },
+    {
+      "category" : "Small Plates",
+      "details" : "Steamed buns, hoisin, cucumber",
+      "id" : "noodle-bun",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Pork Belly Bao (2)",
+      "price" : 799,
+      "sortOrder" : 4,
+      "storeID" : "store-noodle"
+    },
+    {
+      "category" : "Drinks",
+      "details" : "Lightly sweetened",
+      "id" : "noodle-tea",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Iced Jasmine Tea",
+      "price" : 299,
+      "sortOrder" : 5,
+      "storeID" : "store-noodle"
+    },
+    {
+      "category" : "Pastries",
+      "details" : "Flaky, all-butter, baked this morning",
+      "id" : "bakery-croissant",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Butter Croissant",
+      "price" : 325,
+      "sortOrder" : 0,
+      "storeID" : "store-bakery"
+    },
+    {
+      "category" : "Pastries",
+      "details" : "Croissant dough with dark chocolate",
+      "id" : "bakery-pain",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Pain au Chocolat",
+      "price" : 375,
+      "sortOrder" : 1,
+      "storeID" : "store-bakery"
+    },
+    {
+      "category" : "Bread",
+      "details" : "24-hour fermented country loaf",
+      "id" : "bakery-sourdough",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Sourdough Loaf",
+      "price" : 799,
+      "sortOrder" : 2,
+      "storeID" : "store-bakery"
+    },
+    {
+      "category" : "Bread",
+      "details" : "Crisp crust, open crumb",
+      "id" : "bakery-baguette",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Baguette",
+      "price" : 399,
+      "sortOrder" : 3,
+      "storeID" : "store-bakery"
+    },
+    {
+      "category" : "Coffee",
+      "details" : "Double shot with steamed milk",
+      "id" : "bakery-coffee",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Latte",
+      "price" : 450,
+      "sortOrder" : 4,
+      "storeID" : "store-bakery"
+    },
+    {
+      "category" : "Coffee",
+      "details" : "Double shot with hot water",
+      "id" : "bakery-americano",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Americano",
+      "price" : 350,
+      "sortOrder" : 5,
+      "storeID" : "store-bakery"
+    },
+    {
+      "category" : "Pizzas",
+      "details" : "Tomato, fior di latte, basil, olive oil",
+      "id" : "pizza-margherita",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Margherita",
+      "price" : 1499,
+      "sortOrder" : 0,
+      "storeID" : "store-pizza"
+    },
+    {
+      "category" : "Pizzas",
+      "details" : "Tomato, mozzarella, spicy pepperoni",
+      "id" : "pizza-pepperoni",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Pepperoni",
+      "price" : 1699,
+      "sortOrder" : 1,
+      "storeID" : "store-pizza"
+    },
+    {
+      "category" : "Pizzas",
+      "details" : "Mushrooms, garlic cream, thyme",
+      "id" : "pizza-funghi",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Funghi",
+      "price" : 1599,
+      "sortOrder" : 2,
+      "storeID" : "store-pizza"
+    },
+    {
+      "category" : "Sides",
+      "details" : "With marinara dip",
+      "id" : "pizza-garlic",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Garlic Knots (6)",
+      "price" : 599,
+      "sortOrder" : 3,
+      "storeID" : "store-pizza"
+    },
+    {
+      "category" : "Sides",
+      "details" : "Romaine, parmesan, croutons",
+      "id" : "pizza-caesar",
+      "isAvailable" : false,
+      "isPopular" : false,
+      "name" : "Caesar Salad",
+      "price" : 899,
+      "sortOrder" : 4,
+      "storeID" : "store-pizza"
+    },
+    {
+      "category" : "Bowls",
+      "details" : "Salmon, rice, edamame, avocado, ponzu",
+      "id" : "bowl-salmon",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Salmon Poke Bowl",
+      "price" : 1499,
+      "sortOrder" : 0,
+      "storeID" : "store-bowls"
+    },
+    {
+      "category" : "Bowls",
+      "details" : "Grilled chicken, quinoa, roasted veg, tahini",
+      "id" : "bowl-chicken",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Chicken Quinoa Bowl",
+      "price" : 1299,
+      "sortOrder" : 1,
+      "storeID" : "store-bowls"
+    },
+    {
+      "category" : "Salads",
+      "details" : "Kale, spinach, seeds, lemon dressing",
+      "id" : "bowl-greens",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Super Greens",
+      "price" : 1099,
+      "sortOrder" : 2,
+      "storeID" : "store-bowls"
+    },
+    {
+      "category" : "Juices",
+      "details" : "Apple, cucumber, celery, ginger",
+      "id" : "bowl-juice",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Green Juice",
+      "price" : 599,
+      "sortOrder" : 3,
+      "storeID" : "store-bowls"
+    },
+    {
+      "category" : "Chicken",
+      "details" : "Crispy, juicy, with gravy",
+      "id" : "chicken-2pc",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "2-Piece Fried Chicken",
+      "price" : 899,
+      "sortOrder" : 0,
+      "storeID" : "store-chicken"
+    },
+    {
+      "category" : "Chicken",
+      "details" : "Tossed in house hot sauce",
+      "id" : "chicken-wings",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Spicy Wings (6)",
+      "price" : 799,
+      "sortOrder" : 1,
+      "storeID" : "store-chicken"
+    },
+    {
+      "category" : "Rice Meals",
+      "details" : "1 piece chicken, rice, gravy",
+      "id" : "chicken-rice",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Chicken Rice Meal",
+      "price" : 699,
+      "sortOrder" : 2,
+      "storeID" : "store-chicken"
+    },
+    {
+      "category" : "Sides",
+      "details" : "Seasoned fries",
+      "id" : "chicken-fries",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Cajun Fries",
+      "price" : 349,
+      "sortOrder" : 3,
+      "storeID" : "store-chicken"
+    },
+    {
+      "category" : "Drinks",
+      "details" : "House-brewed",
+      "id" : "chicken-iced-tea",
+      "isAvailable" : true,
+      "isPopular" : false,
+      "name" : "Iced Tea",
+      "price" : 199,
+      "sortOrder" : 4,
+      "storeID" : "store-chicken"
+    },
+    {
+      "category" : "Tacos",
+      "details" : "Pork, pineapple, onion, cilantro",
+      "id" : "taco-alpastor",
+      "isAvailable" : true,
+      "isPopular" : true,
+      "name" : "Al Pastor Taco",
+      "price" : 399,
+      "sortOrder" : 0,
+      "storeID" : "store-closed"
+    }
+  ],
+  "orders" : [
+    {
+      "createdAt" : "2026-11-30T02:28:26Z",
+      "customerID" : "user-customer-1",
+      "customerName" : "Ana Reyes",
+      "customerPhone" : "555-0101",
+      "deliveryAddress" : {
+        "line" : "221 Oak St, Apt 4"
+      },
+      "deliveryFee" : 299,
+      "id" : "order-1001",
+      "items" : [
+        {
+          "menuItemID" : "burger-classic",
+          "name" : "Classic Burger",
+          "quantity" : 2,
+          "unitPrice" : 899
+        },
+        {
+          "menuItemID" : "burger-fries",
+          "name" : "Fries",
+          "quantity" : 1,
+          "unitPrice" : 349
+        }
+      ],
+      "status" : "placed",
+      "storeAddress" : {
+        "line" : "12 Main St"
+      },
+      "storeID" : "store-burger",
+      "storeName" : "Burger Barn",
+      "subtotal" : 2147,
+      "total" : 2446,
+      "updatedAt" : "2026-11-30T02:28:26Z"
+    },
+    {
+      "createdAt" : "2026-11-30T02:32:26Z",
+      "customerID" : "user-customer-2",
+      "customerName" : "Carla Lim",
+      "customerPhone" : "555-0303",
+      "deliveryAddress" : {
+        "line" : "7 Pine Ct"
+      },
+      "deliveryFee" : 199,
+      "id" : "order-1002",
+      "items" : [
+        {
+          "menuItemID" : "noodle-ramen",
+          "name" : "Shoyu Ramen",
+          "quantity" : 1,
+          "unitPrice" : 1299
+        },
+        {
+          "menuItemID" : "noodle-dumpling",
+          "name" : "Pork Dumplings (6)",
+          "quantity" : 2,
+          "unitPrice" : 699
+        }
+      ],
+      "status" : "placed",
+      "storeAddress" : {
+        "line" : "48 Market Ave"
+      },
+      "storeID" : "store-noodle",
+      "storeName" : "Noodle House",
+      "subtotal" : 2697,
+      "total" : 2896,
+      "updatedAt" : "2026-11-30T02:32:26Z"
+    },
+    {
+      "courierID" : "user-courier-1",
+      "courierName" : "Ben Cruz",
+      "courierPhone" : "555-0202",
+      "createdAt" : "2026-11-29T00:34:26Z",
+      "customerID" : "user-customer-1",
+      "customerName" : "Ana Reyes",
+      "customerPhone" : "555-0101",
+      "deliveryAddress" : {
+        "line" : "221 Oak St, Apt 4"
+      },
+      "deliveryFee" : 149,
+      "id" : "order-0990",
+      "items" : [
+        {
+          "menuItemID" : "bakery-croissant",
+          "name" : "Butter Croissant",
+          "quantity" : 3,
+          "unitPrice" : 325
+        },
+        {
+          "menuItemID" : "bakery-coffee",
+          "name" : "Latte",
+          "quantity" : 2,
+          "unitPrice" : 450
+        }
+      ],
+      "status" : "delivered",
+      "storeAddress" : {
+        "line" : "3 Elm Rd"
+      },
+      "storeID" : "store-bakery",
+      "storeName" : "Corner Bakery",
+      "subtotal" : 1875,
+      "total" : 2024,
+      "updatedAt" : "2026-11-29T01:09:26Z"
+    }
+  ],
+  "stores" : [
+    {
+      "address" : {
+        "line" : "12 Main St"
+      },
+      "cuisine" : "Burgers",
+      "deliveryFee" : 299,
+      "deliveryMinutes" : 25,
+      "id" : "store-burger",
+      "isFeatured" : true,
+      "isOpen" : true,
+      "name" : "Burger Barn",
+      "tagline" : "Smash burgers, fries and shakes"
+    },
+    {
+      "address" : {
+        "line" : "48 Market Ave"
+      },
+      "cuisine" : "Noodles",
+      "deliveryFee" : 199,
+      "deliveryMinutes" : 30,
+      "id" : "store-noodle",
+      "isFeatured" : false,
+      "isOpen" : true,
+      "name" : "Noodle House",
+      "tagline" : "Ramen, pho and dumplings"
+    },
+    {
+      "address" : {
+        "line" : "3 Elm Rd"
+      },
+      "cuisine" : "Bakery",
+      "deliveryFee" : 149,
+      "deliveryMinutes" : 20,
+      "id" : "store-bakery",
+      "isFeatured" : false,
+      "isOpen" : true,
+      "name" : "Corner Bakery",
+      "tagline" : "Fresh bread, pastries and coffee"
+    },
+    {
+      "address" : {
+        "line" : "77 Bay St"
+      },
+      "cuisine" : "Pizza",
+      "deliveryFee" : 249,
+      "deliveryMinutes" : 35,
+      "id" : "store-pizza",
+      "isFeatured" : true,
+      "isOpen" : true,
+      "name" : "Slice Society",
+      "tagline" : "Wood-fired pizza by the slice or pie"
+    },
+    {
+      "address" : {
+        "line" : "5 River Walk"
+      },
+      "cuisine" : "Healthy",
+      "deliveryFee" : 199,
+      "deliveryMinutes" : 20,
+      "id" : "store-bowls",
+      "isFeatured" : false,
+      "isOpen" : true,
+      "name" : "Green Bowl Co.",
+      "tagline" : "Salads, grain bowls and juices"
+    },
+    {
+      "address" : {
+        "line" : "210 North Rd"
+      },
+      "cuisine" : "Chicken",
+      "deliveryFee" : 0,
+      "deliveryMinutes" : 25,
+      "id" : "store-chicken",
+      "isFeatured" : true,
+      "isOpen" : true,
+      "name" : "Crispy Coop",
+      "tagline" : "Fried chicken, rice meals and sides"
+    },
+    {
+      "address" : {
+        "line" : "90 Harbor Blvd"
+      },
+      "cuisine" : "Mexican",
+      "deliveryFee" : 249,
+      "deliveryMinutes" : 30,
+      "id" : "store-closed",
+      "isFeatured" : false,
+      "isOpen" : false,
+      "name" : "Late Night Tacos",
+      "tagline" : "Tacos and burritos after dark"
+    }
+  ]
+}

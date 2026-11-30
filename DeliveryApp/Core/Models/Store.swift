@@ -46,6 +46,8 @@ nonisolated struct MenuItem: Identifiable, Codable, Hashable, Sendable {
     var category: String = "Menu"
     var details: String = ""
     var isPopular: Bool = false
+    /// Position within the store's menu; Firestore returns items in this order.
+    var sortOrder: Int = 0
 }
 
 /// One titled group of menu items, e.g. "Burgers" or "Drinks".

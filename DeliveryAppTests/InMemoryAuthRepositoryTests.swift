@@ -41,3 +41,29 @@ struct InMemoryAuthRepositoryTests {
         #expect(auth.currentUser == nil)
     }
 }
+
+struct SessionRestoreTests {
+    /// A plain session (as the Firebase backend builds it) checks for a saved sign-in first.
+    @Test func freshSessionRestoresToSignedOut() async {
+        let session = AppSession(
+            auth: InMemoryAuthRepository(),
+            stores: InMemoryStoreRepository(stores: [], menuItems: []),
+            orders: InMemoryOrderRepository()
+        )
+        #expect(session.isRestoring)
+        await session.restore()
+        #expect(!session.isRestoring)
+        #expect(session.user == nil)
+    }
+
+    @Test func sampleDataSessionNeedsNoRestore() {
+        #expect(!AppSession.mock().isRestoring)
+    }
+
+    @Test func demoSessionIsReadyImmediately() async {
+        let session = AppSession.mock(signedInAs: MockData.courier)
+        #expect(!session.isRestoring)
+        await session.restore()
+        #expect(session.user == MockData.courier)
+    }
+}
