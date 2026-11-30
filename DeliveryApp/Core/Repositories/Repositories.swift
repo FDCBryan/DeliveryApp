@@ -5,6 +5,8 @@ import Foundation
 
 protocol AuthRepository: AnyObject {
     var currentUser: AppUser? { get }
+    /// Called once at launch: returns the user still signed in from a previous run, if any.
+    func restoreSession() async -> AppUser?
     func signIn(email: String, password: String) async throws -> AppUser
     func signUp(name: String, phone: String, email: String, password: String, role: UserRole) async throws -> AppUser
     func signOut() throws
@@ -33,11 +35,38 @@ protocol OrderRepository: AnyObject {
     func order(id: String) -> AsyncStream<Order?>
 }
 
+/// Sign-up input after trimming and validation; shared by every `AuthRepository`.
+nonisolated struct SignUpDetails: Equatable, Sendable {
+    let name: String
+    let phone: String
+    /// Trimmed and lowercased.
+    let email: String
+    let password: String
+    let role: UserRole
+
+    static func validated(name: String, phone: String, email: String, password: String, role: UserRole) throws(AuthError) -> SignUpDetails {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let phone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        let email = normalizedEmail(email)
+        guard !name.isEmpty else { throw .missingField("name") }
+        guard !phone.isEmpty else { throw .missingField("phone number") }
+        guard email.contains("@") else { throw .missingField("email") }
+        guard password.count >= 8 else { throw .weakPassword }
+        return SignUpDetails(name: name, phone: phone, email: email, password: password, role: role)
+    }
+
+    static func normalizedEmail(_ email: String) -> String {
+        email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+}
+
 nonisolated enum AuthError: Error, Equatable, LocalizedError {
     case invalidCredentials
     case emailInUse
     case missingField(String)
     case weakPassword
+    case profileMissing
+    case network
 
     var errorDescription: String? {
         switch self {
@@ -45,6 +74,8 @@ nonisolated enum AuthError: Error, Equatable, LocalizedError {
         case .emailInUse: "An account with this email already exists."
         case let .missingField(name): "Enter your \(name)."
         case .weakPassword: "Use a password of at least 8 characters."
+        case .profileMissing: "This account isn't set up. Sign up again or contact support."
+        case .network: "Can't reach the server. Check your connection and try again."
         }
     }
 }

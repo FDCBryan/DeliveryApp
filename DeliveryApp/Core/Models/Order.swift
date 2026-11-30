@@ -43,6 +43,37 @@ nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
 
     var itemCount: Int { items.reduce(0) { $0 + $1.quantity } }
 
+    /// The order after `courier` claims it. Checks the same rules the backend enforces;
+    /// whether the courier already has a delivery is checked by the repository.
+    func accepted(by courier: AppUser, at now: Date) throws(OrderError) -> Order {
+        guard courier.role == .courier else { throw .notAllowed }
+        guard courierID == nil else { throw .alreadyTaken }
+        guard status == .placed else { throw .noLongerAvailable }
+        var order = self
+        order.courierID = courier.id
+        order.courierName = courier.name
+        order.courierPhone = courier.phone
+        order.status = .accepted
+        order.updatedAt = now
+        return order
+    }
+
+    /// The order after `user` moves it to `next` (picked up, delivered, or cancelled).
+    /// Acceptance goes through `accepted(by:at:)` instead.
+    func moved(to next: OrderStatus, by user: AppUser, at now: Date) throws(OrderError) -> Order {
+        switch user.role {
+        case .customer: guard customerID == user.id else { throw .notAllowed }
+        case .courier: guard courierID == user.id else { throw .notAllowed }
+        }
+        guard next != .accepted, status.canTransition(to: next, by: user.role) else {
+            throw .invalidTransition(from: status, to: next)
+        }
+        var order = self
+        order.status = next
+        order.updatedAt = now
+        return order
+    }
+
     /// The next status this courier can move the order to, or nil if there's nothing for them to do:
     /// accept an unassigned placed order, then picked up, then delivered (their own orders only).
     func nextCourierStep(for courierID: String) -> OrderStatus? {

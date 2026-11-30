@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// Store logos and cover photos: stores/{storeId}/logo, stores/{storeId}/cover.
+// Uploads stay closed until the store-owner role exists. When it does, allow
+// the owner to write with the same checks as StoreDraft.validate():
+//   request.resource.size <= 2 * 1024 * 1024
+//   && request.resource.contentType.matches('image/(jpeg|png)')
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /stores/{storeId}/{imageName} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+  }
+}

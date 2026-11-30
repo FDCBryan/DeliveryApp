@@ -32,34 +32,19 @@ final class InMemoryOrderRepository: OrderRepository {
 
     func accept(orderID: String, courier: AppUser) async throws -> Order {
         guard courier.role == .courier else { throw OrderError.notAllowed }
-        guard var order = orders[orderID] else { throw OrderError.notFound }
-        guard order.courierID == nil else { throw OrderError.alreadyTaken }
-        guard order.status == .placed else { throw OrderError.noLongerAvailable }
+        guard let order = orders[orderID] else { throw OrderError.notFound }
+        let accepted = try order.accepted(by: courier, at: now())
         let hasActiveDelivery = orders.values.contains { $0.courierID == courier.id && $0.status.isActive }
         guard !hasActiveDelivery else { throw OrderError.courierBusy }
-
-        order.courierID = courier.id
-        order.courierName = courier.name
-        order.courierPhone = courier.phone
-        order.status = .accepted
-        order.updatedAt = now()
-        save(order)
-        return order
+        save(accepted)
+        return accepted
     }
 
     func updateStatus(orderID: String, to status: OrderStatus, by user: AppUser) async throws -> Order {
-        guard var order = orders[orderID] else { throw OrderError.notFound }
-        switch user.role {
-        case .customer: guard order.customerID == user.id else { throw OrderError.notAllowed }
-        case .courier: guard order.courierID == user.id else { throw OrderError.notAllowed }
-        }
-        guard status != .accepted, order.status.canTransition(to: status, by: user.role) else {
-            throw OrderError.invalidTransition(from: order.status, to: status)
-        }
-        order.status = status
-        order.updatedAt = now()
-        save(order)
-        return order
+        guard let order = orders[orderID] else { throw OrderError.notFound }
+        let moved = try order.moved(to: status, by: user, at: now())
+        save(moved)
+        return moved
     }
 
     // MARK: Streams

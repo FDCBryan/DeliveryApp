@@ -85,9 +85,9 @@ enum MockData {
         _ storeID: String,
         _ rows: [(id: String, category: String, name: String, price: Int, details: String, popular: Bool, available: Bool)]
     ) -> [MenuItem] {
-        rows.map {
-            MenuItem(id: $0.id, storeID: storeID, name: $0.name, price: $0.price, isAvailable: $0.available,
-                     category: $0.category, details: $0.details, isPopular: $0.popular)
+        rows.enumerated().map { index, row in
+            MenuItem(id: row.id, storeID: storeID, name: row.name, price: row.price, isAvailable: row.available,
+                     category: row.category, details: row.details, isPopular: row.popular, sortOrder: index)
         }
     }
 

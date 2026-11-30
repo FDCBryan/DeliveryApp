@@ -8,6 +8,8 @@ final class AppSession {
     let stores: any StoreRepository
     let orders: any OrderRepository
     private(set) var user: AppUser?
+    /// True until `restore()` has checked for a sign-in from a previous launch.
+    private(set) var isRestoring = true
     /// The customer's cart; kept for the session, cleared on sign-out and after checkout.
     var cart = Cart()
     /// Pre-fills the next checkout.
@@ -18,6 +20,13 @@ final class AppSession {
         self.stores = stores
         self.orders = orders
         self.user = auth.currentUser
+    }
+
+    /// Picks up a sign-in that survived the last launch (Firebase keeps it on the device).
+    func restore() async {
+        guard isRestoring else { return }
+        if user == nil { user = await auth.restoreSession() }
+        isRestoring = false
     }
 
     func signIn(email: String, password: String) async throws {
@@ -74,6 +83,7 @@ final class AppSession {
             orders: InMemoryOrderRepository(seed: MockData.orders())
         )
         session.user = user
+        session.isRestoring = false
         return session
     }
 }

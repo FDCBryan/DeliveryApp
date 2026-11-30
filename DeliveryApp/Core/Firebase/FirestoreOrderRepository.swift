@@ -1,0 +1,168 @@
+import FirebaseFirestore
+import Foundation
+
+/// Orders in `orders/{orderID}`, updated live with snapshot listeners.
+///
+/// Accepting and status changes run in Firestore transactions: the order is re-read
+/// inside the transaction, so when two couriers accept at once exactly one wins
+/// (the other gets `OrderError.alreadyTaken`). The checks are `Order.accepted(by:at:)` and
+/// `Order.moved(to:by:at:)`, the same ones the in-memory backend uses; `firestore.rules`
+/// enforces them on the server.
+final class FirestoreOrderRepository: OrderRepository {
+    private let db: Firestore
+    private let orders: CollectionReference
+    private let users: CollectionReference
+
+    init(db: Firestore) {
+        self.db = db
+        self.orders = db.collection(FirestorePath.orders)
+        self.users = db.collection(FirestorePath.users)
+    }
+
+    // MARK: Commands
+
+    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address) async throws -> Order {
+        let ref = orders.document()
+        let order = try Order.new(
+            id: ref.documentID, customer: customer, store: store, items: items,
+            deliveryAddress: deliveryAddress, now: Date()
+        )
+        try await ref.setData(FirestoreCoding.encode(order))
+        return order
+    }
+
+    func accept(orderID: String, courier: AppUser) async throws -> Order {
+        guard courier.role == .courier else { throw OrderError.notAllowed }
+        return try await runOrderTransaction(
+            Self.acceptBlock(orderRef: orders.document(orderID), courierRef: users.document(courier.id), courier: courier)
+        )
+    }
+
+    func updateStatus(orderID: String, to status: OrderStatus, by user: AppUser) async throws -> Order {
+        try await runOrderTransaction(
+            Self.statusBlock(orderRef: orders.document(orderID), usersRef: users, status: status, user: user)
+        )
+    }
+
+    // MARK: Streams
+
+    func customerOrders(customerID: String) -> AsyncStream<[Order]> {
+        listen(orders.whereField("customerID", isEqualTo: customerID).order(by: "createdAt", descending: true))
+    }
+
+    func availableOrders() -> AsyncStream<[Order]> {
+        listen(orders.whereField("status", isEqualTo: OrderStatus.placed.rawValue).order(by: "createdAt"))
+    }
+
+    func courierOrders(courierID: String) -> AsyncStream<[Order]> {
+        listen(orders.whereField("courierID", isEqualTo: courierID).order(by: "updatedAt", descending: true))
+    }
+
+    func order(id: String) -> AsyncStream<Order?> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let registration = orders.document(id).addSnapshotListener { snapshot, error in
+                if let error { Self.log(error, "order \(id)") }
+                guard let snapshot else { return }
+                continuation.yield(try? FirestoreCoding.decode(Order.self, from: snapshot))
+            }
+            let handle = ListenerHandle(registration)
+            continuation.onTermination = { _ in handle.remove() }
+        }
+    }
+
+    // MARK: Private
+
+    private func listen(_ query: Query) -> AsyncStream<[Order]> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let registration = query.addSnapshotListener { snapshot, error in
+                // A missing composite index shows up here with a link to create it.
+                if let error { Self.log(error, "order query") }
+                guard let snapshot else { return }
+                continuation.yield(FirestoreCoding.decodeAll(Order.self, from: snapshot.documents))
+            }
+            let handle = ListenerHandle(registration)
+            continuation.onTermination = { _ in handle.remove() }
+        }
+    }
+
+    /// Runs a transaction block and rethrows the app's own error (e.g. `OrderError.alreadyTaken`)
+    /// rather than the NSError Firestore wraps it in.
+    private func runOrderTransaction(_ block: TransactionBlock) async throws -> Order {
+        do {
+            let result = try await db.runTransaction(block.body)
+            guard let order = result as? Order else { throw OrderError.notFound }
+            return order
+        } catch {
+            throw block.failure.error ?? error
+        }
+    }
+
+    nonisolated private static func log(_ error: Error, _ context: String) {
+        #if DEBUG
+        print("Firestore listener (\(context)) failed: \(error.localizedDescription)")
+        #endif
+    }
+}
+
+// MARK: - Transaction bodies
+
+/// Built outside the main actor: Firestore runs transaction bodies on its own queue.
+private extension FirestoreOrderRepository {
+    struct TransactionBlock {
+        let body: (Transaction, NSErrorPointer) -> sending Any?
+        let failure: FailureBox
+    }
+
+    nonisolated final class FailureBox: @unchecked Sendable {
+        var error: Error?
+    }
+
+    nonisolated static func acceptBlock(orderRef: DocumentReference, courierRef: DocumentReference, courier: AppUser) -> TransactionBlock {
+        let failure = FailureBox()
+        let body: (Transaction, NSErrorPointer) -> sending Any? = { transaction, errorPointer in
+            failure.error = nil
+            do {
+                guard let order = try FirestoreCoding.decode(Order.self, from: transaction.getDocument(orderRef)) else {
+                    throw OrderError.notFound
+                }
+                let accepted = try order.accepted(by: courier, at: Date())
+                let active = try transaction.getDocument(courierRef).get(FirestorePath.activeOrderID) as? String
+                if let active, !active.isEmpty, active != order.id { throw OrderError.courierBusy }
+
+                transaction.setData(try FirestoreCoding.encode(accepted), forDocument: orderRef)
+                transaction.setData([FirestorePath.activeOrderID: order.id], forDocument: courierRef, merge: true)
+                return accepted
+            } catch {
+                failure.error = error
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
+        }
+        return TransactionBlock(body: body, failure: failure)
+    }
+
+    nonisolated static func statusBlock(orderRef: DocumentReference, usersRef: CollectionReference, status: OrderStatus, user: AppUser) -> TransactionBlock {
+        let failure = FailureBox()
+        let body: (Transaction, NSErrorPointer) -> sending Any? = { transaction, errorPointer in
+            failure.error = nil
+            do {
+                guard let order = try FirestoreCoding.decode(Order.self, from: transaction.getDocument(orderRef)) else {
+                    throw OrderError.notFound
+                }
+                let moved = try order.moved(to: status, by: user, at: Date())
+                transaction.setData(try FirestoreCoding.encode(moved), forDocument: orderRef)
+                // A finished delivery frees the courier for the next order.
+                if user.role == .courier, !moved.status.isActive {
+                    transaction.setData([FirestorePath.activeOrderID: FieldValue.delete()],
+                                        forDocument: usersRef.document(user.id), merge: true)
+                }
+                return moved
+            } catch {
+                failure.error = error
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
+        }
+        return TransactionBlock(body: body, failure: failure)
+    }
+}

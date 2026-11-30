@@ -18,6 +18,10 @@ final class InMemoryAuthRepository: AuthRepository {
         }
     }
 
+    func restoreSession() async -> AppUser? {
+        currentUser
+    }
+
     func signIn(email: String, password: String) async throws -> AppUser {
         guard let account = accounts[Self.key(email)], account.password == password else {
             throw AuthError.invalidCredentials
@@ -27,17 +31,11 @@ final class InMemoryAuthRepository: AuthRepository {
     }
 
     func signUp(name: String, phone: String, email: String, password: String, role: UserRole) async throws -> AppUser {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let phone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
-        let key = Self.key(email)
-        guard !name.isEmpty else { throw AuthError.missingField("name") }
-        guard !phone.isEmpty else { throw AuthError.missingField("phone number") }
-        guard key.contains("@") else { throw AuthError.missingField("email") }
-        guard password.count >= 8 else { throw AuthError.weakPassword }
-        guard accounts[key] == nil else { throw AuthError.emailInUse }
+        let details = try SignUpDetails.validated(name: name, phone: phone, email: email, password: password, role: role)
+        guard accounts[details.email] == nil else { throw AuthError.emailInUse }
 
-        let user = AppUser(id: makeID(), role: role, name: name, phone: phone)
-        accounts[key] = Account(password: password, user: user)
+        let user = AppUser(id: makeID(), role: role, name: details.name, phone: details.phone)
+        accounts[details.email] = Account(password: password, user: user)
         currentUser = user
         return user
     }
@@ -47,6 +45,6 @@ final class InMemoryAuthRepository: AuthRepository {
     }
 
     private static func key(_ email: String) -> String {
-        email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        SignUpDetails.normalizedEmail(email)
     }
 }

@@ -4,14 +4,14 @@ Last updated: 2026-11-30 · Branch: `claude/vigilant-fermi-f7d385`
 
 DeliveryApp is one iOS app with two roles: **customers** order food from many stores, and **couriers** deliver it. Each order comes from one store. The full plan, with data models, order rules, the Firebase layout and milestones, is in [PLAN.md](PLAN.md).
 
-**Where it stands:** milestones M1–M3 are built and run entirely on **in-memory sample data**. There's no backend yet, so nothing is shared between devices and everything resets when the app restarts. Connecting the real backend (Firebase) is M4.
+**Where it stands:** milestones M1–M3 are built and run on **in-memory sample data**. The M4 Firebase backend is written but not connected yet: it needs your Firebase project, or the local emulator, before it can run. Until then the app behaves as before: nothing is shared between devices and everything resets when the app restarts. See [M4-FIREBASE.md](M4-FIREBASE.md).
 
 | Milestone | Status |
 |---|---|
 | M1 — Foundation (models, data layer, sign-in, roles, tests) | ✅ Done |
 | M2 — Customer flow (browse → cart → checkout → track → cancel) | ✅ Done, checked on the simulator |
 | M3 — Courier flow (available → accept → picked up → delivered) | ✅ Done, checked on the simulator |
-| M4 — Firebase backend | ⏳ Not started |
+| M4 — Firebase backend | 🚧 Code written and unit-tested · not yet run against Firebase · waiting on bundle ID and Firebase project |
 | M5 — Polish and TestFlight | ⏳ Not started |
 | Later — store owners, notifications, maps, payments, … | ⏳ Not started |
 
@@ -103,17 +103,20 @@ DeliveryApp is one iOS app with two roles: **customers** order food from many st
 ## 3. Not done yet (in the plan)
 
 ### M4 — Firebase backend
-- [ ] Create the Firebase project and register the app. This needs the final bundle ID (see open questions).
-- [ ] Add Firebase Auth and Firestore with Swift Package Manager.
-- [ ] Write Firestore versions of the three data protocols (`AuthRepository`, `StoreRepository`, `OrderRepository`), replacing the in-memory ones.
-- [ ] Make order acceptance a **Firestore transaction**, so only one courier can win across devices.
-- [ ] Security rules matching the order status rules, and no writes to stores or menus from the app.
-- [ ] Composite indexes (`firestore.indexes.json`).
-- [ ] A seed script for stores and menus.
-- [ ] Firebase Emulator Suite for local development and security-rules tests.
-- [ ] **Re-check prices on the server at checkout.** Right now the cart keeps the price from when an item was added.
-- [ ] **Logo upload:** logos go to Cloud Storage under `stores/{storeID}/logo`, and the backend enforces the same checks as `StoreDraft` (present, JPEG or PNG, 2 MB or less).
-- [ ] Check on two simulators that one order updates live on both: customer on one, courier on the other.
+The full checklist and setup steps are in [M4-FIREBASE.md](M4-FIREBASE.md). Done so far:
+- [x] Firebase SDK added. The app still runs on sample data when there's no Firebase project.
+- [x] Firebase versions of `AuthRepository`, `StoreRepository` and `OrderRepository`.
+- [x] Order acceptance and status changes run as **Firestore transactions**: one courier wins, and each courier holds one delivery at a time.
+- [x] Security rules matching the order rules, with no writes to stores or menus from the app. Composite indexes and emulator config.
+- [x] Seed script: stores, menus, demo accounts and orders into the emulator, or stores and menus only into the real project.
+
+Still to do:
+- [ ] **You:** choose the bundle ID, create the Firebase project, and add `GoogleService-Info.plist`.
+- [ ] Deploy rules and indexes, and seed the stores.
+- [ ] Run end to end against the emulator, then on two simulators (customer and courier) with live updates.
+- [ ] Security-rules tests against the emulator.
+- [ ] **Re-check prices on the server** with a Cloud Function. The cart keeps the price from when an item was added, and the rules can't add up item lines.
+- [ ] **Logo upload** to Cloud Storage under `stores/{storeID}/logo`, with the same checks as `StoreDraft`. The Storage rules are written but closed until the store-owner role exists.
 
 ### M5 — Polish and release
 - [ ] A real app icon (the asset catalog slot is empty).
@@ -144,7 +147,7 @@ DeliveryApp is one iOS app with two roles: **customers** order food from many st
 ---
 
 ## 4. Known limitations of the current build
-- **Everything is sample data in memory.** Orders, carts and accounts are lost when the app restarts, and there's nothing shared between devices.
+- **Sample data until Firebase is connected.** Without a Firebase project (or the emulator), orders, carts and accounts are lost when the app restarts, and nothing is shared between devices.
 - **Demo accounts are fake.** Their sign-in buttons appear only in Debug builds.
 - **The cart lives only while the app is open,** and it's cleared on sign-out.
 - **A courier can't un-accept an order** or report a problem; there's no support flow.
