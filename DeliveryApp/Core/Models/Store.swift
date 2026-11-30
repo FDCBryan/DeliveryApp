@@ -9,6 +9,9 @@ nonisolated struct Store: Identifiable, Codable, Hashable, Sendable {
     /// The store's logo. Required when a store is created (see `StoreDraft`);
     /// sample stores have none and fall back to `monogram`.
     var logoURL: URL?
+    /// Set when a logo is saved in Firestore's storeLogos/{id} (the web portal's free-plan
+    /// alternative to Cloud Storage). Bumped on every change so cached copies refresh.
+    var logoVersion: Int?
     var isOpen: Bool
     /// Flat per-store fee in minor units.
     var deliveryFee: Int

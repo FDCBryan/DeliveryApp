@@ -15,6 +15,8 @@ protocol AuthRepository: AnyObject {
 protocol StoreRepository: AnyObject {
     func openStores() async throws -> [Store]
     func menu(storeID: String) async throws -> [MenuItem]
+    /// Logo image bytes saved by the web portal, or nil if the store has none.
+    func logo(storeID: String, version: Int) async throws -> Data?
 }
 
 protocol OrderRepository: AnyObject {

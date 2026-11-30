@@ -7,6 +7,8 @@ nonisolated enum FirestorePath {
     static let stores = "stores"
     static let menu = "menu"
     static let orders = "orders"
+    /// storeLogos/{storeID}: { image: bytes (≤ 200 KB), contentType, version }
+    static let storeLogos = "storeLogos"
     /// Field on `users/{uid}` holding the courier's current delivery, written in the
     /// same transaction that accepts an order, so a courier can't hold two at once.
     static let activeOrderID = "activeOrderID"

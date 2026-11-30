@@ -23,14 +23,27 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
 
+    // Admins are listed in admins/{uid}. Nobody can write that collection from the
+    // app or the web portal; an admin is added by hand in the Firebase console.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     // The app omits courierID until an order is accepted.
     function unassigned(data) {
       return !('courierID' in data) || data.courierID == null;
     }
 
+    // ── Admins ───────────────────────────────────────────────────────────
+    match /admins/{adminId} {
+      // Lets the web portal check "am I an admin?"; no one can write here.
+      allow read: if signedIn() && request.auth.uid == adminId;
+      allow write: if false;
+    }
+
     // ── Users ────────────────────────────────────────────────────────────
     match /users/{userId} {
-      allow read: if signedIn() && request.auth.uid == userId;
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
 
       allow create: if signedIn() && request.auth.uid == userId
         && request.resource.data.keys().hasOnly(['id', 'role', 'name', 'phone'])
@@ -48,16 +61,39 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ── Stores and menus: read-only from the app ─────────────────────────
-    // Written by the seed script (admin SDK); store owners come later.
+    // ── Stores and menus ─────────────────────────────────────────────────
+    // Read by everyone signed in; written only by admins (web portal).
+    // Store owners editing their own store come in step 2.
     match /stores/{storeId} {
       allow read: if signedIn();
-      allow write: if false;
+      allow create, update: if isAdmin()
+        && request.resource.data.id == storeId
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.deliveryFee is int && request.resource.data.deliveryFee >= 0
+        && request.resource.data.deliveryMinutes is int
+        && request.resource.data.deliveryMinutes >= 5 && request.resource.data.deliveryMinutes <= 180;
+      allow delete: if isAdmin();
 
       match /menu/{itemId} {
         allow read: if signedIn();
-        allow write: if false;
+        allow create, update: if isAdmin()
+          && request.resource.data.id == itemId
+          && request.resource.data.storeID == storeId
+          && request.resource.data.price is int && request.resource.data.price >= 0;
+        allow delete: if isAdmin();
       }
+    }
+
+    // ── Store logos ──────────────────────────────────────────────────────
+    // Resized JPEG/PNG bytes (≤ 200 KB) kept out of the store document so the
+    // store list stays light. Free-plan alternative to Cloud Storage.
+    match /storeLogos/{storeId} {
+      allow read: if signedIn();
+      allow write: if isAdmin()
+        && request.resource.data.image is bytes
+        && request.resource.data.image.size() <= 200 * 1024
+        && request.resource.data.contentType in ['image/jpeg', 'image/png'];
+      allow delete: if isAdmin();
     }
 
     // ── Orders ───────────────────────────────────────────────────────────
@@ -94,7 +130,8 @@ service cloud.firestore {
       // Customer: own orders. Courier: orders assigned to them, plus any order
       // still waiting for a courier (the Available list).
       allow read: if signedIn() && (
-        resource.data.customerID == request.auth.uid
+        isAdmin()
+        || resource.data.customerID == request.auth.uid
         || resource.data.get('courierID', null) == request.auth.uid
         || (hasRole('courier') && resource.data.status == 'placed'));
 
