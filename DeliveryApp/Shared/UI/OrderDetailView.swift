@@ -41,20 +41,6 @@ struct OrderDetailView: View {
                 hasLoaded = true
             }
         }
-        .confirmationDialog("Cancel this order?", isPresented: $isConfirmingCancel, titleVisibility: .visible) {
-            Button("Cancel order", role: .destructive, action: cancel)
-            Button("Keep order", role: .cancel) {}
-        } message: {
-            Text("You can cancel until a courier accepts it.")
-        }
-        .confirmationDialog("Complete delivery?", isPresented: $isConfirmingDelivery, titleVisibility: .visible) {
-            Button("Cash collected, mark delivered") { advance(to: .delivered) }
-            Button("Not yet", role: .cancel) {}
-        } message: {
-            if let order {
-                Text("Collect \(Money.format(order.total)) in cash from \(order.customerName) before confirming.")
-            }
-        }
         .alert(
             actionAlert?.title ?? "",
             isPresented: Binding(get: { actionAlert != nil }, set: { if !$0 { actionAlert = nil } }),
@@ -127,6 +113,13 @@ struct OrderDetailView: View {
                         }
                     }
                     .disabled(isWorking)
+                    // Attached to the button so the dialog points at it, not the whole screen.
+                    .confirmationDialog("Cancel this order?", isPresented: $isConfirmingCancel, titleVisibility: .visible) {
+                        Button("Cancel order", role: .destructive, action: cancel)
+                        Button("Keep order", role: .cancel) {}
+                    } message: {
+                        Text("You can cancel until a courier accepts it.")
+                    }
                 } footer: {
                     Text("You can cancel until a courier accepts the order.")
                 }
@@ -184,6 +177,13 @@ extension OrderDetailView {
             }
             .buttonStyle(.plain)
             .disabled(isWorking)
+            // Attached to the button so the dialog points at it, not the status timeline.
+            .confirmationDialog("Complete delivery?", isPresented: $isConfirmingDelivery, titleVisibility: .visible) {
+                Button("Cash collected, mark delivered") { advance(to: .delivered) }
+                Button("Not yet", role: .cancel) {}
+            } message: {
+                Text("Collect \(Money.format(order.total)) in cash from \(order.customerName) before confirming.")
+            }
             .padding(.horizontal)
             .padding(.vertical, 10)
             .background(.bar)
@@ -249,18 +249,24 @@ extension OrderDetailView {
         }
     }
 
+    /// Title and address stacked on the left, a directions button on the right for couriers.
+    /// (A LabeledContent with a trailing Link rendered rows hundreds of points tall in a List.)
     private func addressRow(title: String, detail: String, mapsQuery: String) -> some View {
-        LabeledContent(title) {
-            VStack(alignment: .trailing, spacing: 4) {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
                 Text(detail)
-                    .multilineTextAlignment(.trailing)
-                if isCourierView, let url = Self.mapsURL(for: mapsQuery) {
-                    Link(destination: url) {
-                        Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Brand.red)
-                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            if isCourierView, let url = Self.mapsURL(for: mapsQuery) {
+                Link(destination: url) {
+                    Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
+                        .font(.title2)
+                        .foregroundStyle(Brand.red)
                 }
+                .accessibilityLabel("Directions to \(title.lowercased()) address")
             }
         }
     }
