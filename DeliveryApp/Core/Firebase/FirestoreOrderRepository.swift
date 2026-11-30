@@ -126,6 +126,18 @@ private extension FirestoreOrderRepository {
         var error: Error?
     }
 
+    /// The only order fields each step may change. firestore.rules enforces the same lists
+    /// (`accepting()` and `advancing()` / `cancelling()`), so keep them in step.
+    nonisolated static let acceptFields = ["status", "courierID", "courierName", "courierPhone", "updatedAt"]
+    nonisolated static let statusFields = ["status", "updatedAt"]
+
+    /// Just `keys` from the encoded order, for `updateData`. Re-saving the whole order
+    /// isn't safe: `createdAt` comes back from `Date` a microsecond off, and the rules
+    /// reject any write that touches a field outside the step's list.
+    nonisolated static func changedFields(_ keys: [String], of order: Order) throws -> [String: Any] {
+        try FirestoreCoding.encode(order).filter { keys.contains($0.key) }
+    }
+
     nonisolated static func acceptBlock(orderRef: DocumentReference, courierRef: DocumentReference, courier: AppUser) -> TransactionBlock {
         let failure = FailureBox()
         let body: (Transaction, NSErrorPointer) -> sending Any? = { transaction, errorPointer in
@@ -138,7 +150,7 @@ private extension FirestoreOrderRepository {
                 let active = try transaction.getDocument(courierRef).get(FirestorePath.activeOrderID) as? String
                 if let active, !active.isEmpty, active != order.id { throw OrderError.courierBusy }
 
-                transaction.setData(try FirestoreCoding.encode(accepted), forDocument: orderRef)
+                transaction.updateData(try Self.changedFields(Self.acceptFields, of: accepted), forDocument: orderRef)
                 transaction.setData([FirestorePath.activeOrderID: order.id], forDocument: courierRef, merge: true)
                 return accepted
             } catch {
@@ -159,7 +171,7 @@ private extension FirestoreOrderRepository {
                     throw OrderError.notFound
                 }
                 let moved = try order.moved(to: status, by: user, at: Date())
-                transaction.setData(try FirestoreCoding.encode(moved), forDocument: orderRef)
+                transaction.updateData(try Self.changedFields(Self.statusFields, of: moved), forDocument: orderRef)
                 // A finished delivery frees the courier for the next order.
                 if user.role == .courier, !moved.status.isActive {
                     transaction.setData([FirestorePath.activeOrderID: FieldValue.delete()],
