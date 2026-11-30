@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "demo-deliveryapp"
+    "default": "demo-deliveryapp",
+    "prod": "deliveryapp-acec8"
   }
 }

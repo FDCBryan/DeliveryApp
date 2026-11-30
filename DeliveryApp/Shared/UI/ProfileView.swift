@@ -16,7 +16,7 @@ struct ProfileView: View {
                 }
 
                 #if DEBUG
-                if let user = session.user {
+                if session.hasDemoAccounts, let user = session.user {
                     Section {
                         let other: UserRole = user.role == .customer ? .courier : .customer
                         Button("Switch to demo \(other.title.lowercased())") { switchDemo(to: other) }

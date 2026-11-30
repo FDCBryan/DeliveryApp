@@ -5,6 +5,8 @@ struct MyOrdersView: View {
     @Environment(CustomerRouter.self) private var router
     @State private var orders: [Order] = []
     @State private var hasLoaded = false
+    @State private var loadError: String?
+    @State private var attempt = 0
 
     var body: some View {
         @Bindable var router = router
@@ -20,7 +22,12 @@ struct MyOrdersView: View {
                 }
             }
             .overlay {
-                if hasLoaded && orders.isEmpty {
+                if let loadError {
+                    LoadFailedView(message: loadError) {
+                        self.loadError = nil
+                        attempt += 1
+                    }
+                } else if hasLoaded && orders.isEmpty {
                     ContentUnavailableView {
                         Label("No orders yet", systemImage: "bag")
                     } description: {
@@ -33,11 +40,15 @@ struct MyOrdersView: View {
             }
             .navigationTitle("My orders")
             .navigationDestination(for: String.self) { OrderDetailView(orderID: $0) }
-            .task(id: session.user?.id) {
+            .task(id: "\(session.user?.id ?? "-")/\(attempt)") {
                 guard let user = session.user else { return }
-                for await value in session.orders.customerOrders(customerID: user.id) {
-                    orders = value
-                    hasLoaded = true
+                do {
+                    for try await value in session.orders.customerOrders(customerID: user.id) {
+                        orders = value
+                        hasLoaded = true
+                    }
+                } catch {
+                    loadError = error.localizedDescription
                 }
             }
         }

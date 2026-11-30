@@ -65,13 +65,15 @@ struct AuthView: View {
                 }
 
                 #if DEBUG
+                if session.hasDemoAccounts {
                 Section {
                     Button("Sign in as demo customer") { demoSignIn(MockData.accounts[0].email) }
                     Button("Sign in as demo courier") { demoSignIn(MockData.accounts[1].email) }
                 } header: {
                     Text("Demo")
                 } footer: {
-                    Text("Sample accounts from the in-memory mock backend.")
+                    Text("Sample accounts. Available with sample data and the local Firebase emulator.")
+                }
                 }
                 #endif
             }

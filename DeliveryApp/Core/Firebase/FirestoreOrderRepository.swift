@@ -46,22 +46,26 @@ final class FirestoreOrderRepository: OrderRepository {
 
     // MARK: Streams
 
-    func customerOrders(customerID: String) -> AsyncStream<[Order]> {
+    func customerOrders(customerID: String) -> AsyncThrowingStream<[Order], Error> {
         listen(orders.whereField("customerID", isEqualTo: customerID).order(by: "createdAt", descending: true))
     }
 
-    func availableOrders() -> AsyncStream<[Order]> {
+    func availableOrders() -> AsyncThrowingStream<[Order], Error> {
         listen(orders.whereField("status", isEqualTo: OrderStatus.placed.rawValue).order(by: "createdAt"))
     }
 
-    func courierOrders(courierID: String) -> AsyncStream<[Order]> {
+    func courierOrders(courierID: String) -> AsyncThrowingStream<[Order], Error> {
         listen(orders.whereField("courierID", isEqualTo: courierID).order(by: "updatedAt", descending: true))
     }
 
-    func order(id: String) -> AsyncStream<Order?> {
-        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+    func order(id: String) -> AsyncThrowingStream<Order?, Error> {
+        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let registration = orders.document(id).addSnapshotListener { snapshot, error in
-                if let error { Self.log(error, "order \(id)") }
+                if let error {
+                    Self.log(error, "order \(id)")
+                    continuation.finish(throwing: BackendError(error))
+                    return
+                }
                 guard let snapshot else { return }
                 continuation.yield(try? FirestoreCoding.decode(Order.self, from: snapshot))
             }
@@ -72,11 +76,16 @@ final class FirestoreOrderRepository: OrderRepository {
 
     // MARK: Private
 
-    private func listen(_ query: Query) -> AsyncStream<[Order]> {
-        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+    private func listen(_ query: Query) -> AsyncThrowingStream<[Order], Error> {
+        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let registration = query.addSnapshotListener { snapshot, error in
-                // A missing composite index shows up here with a link to create it.
-                if let error { Self.log(error, "order query") }
+                // Firestore stops a listener after an error, so end the stream and let the
+                // screen offer Retry. A missing index's "create it here" link goes to the log.
+                if let error {
+                    Self.log(error, "order query")
+                    continuation.finish(throwing: BackendError(error))
+                    return
+                }
                 guard let snapshot else { return }
                 continuation.yield(FirestoreCoding.decodeAll(Order.self, from: snapshot.documents))
             }

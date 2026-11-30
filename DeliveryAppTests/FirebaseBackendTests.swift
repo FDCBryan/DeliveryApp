@@ -138,3 +138,31 @@ struct FirebaseAuthErrorTests {
         #expect((FirebaseAuthRepository.appError(for: other) as NSError).domain == "Other")
     }
 }
+
+/// Firestore failures become messages a user can act on, instead of a blank screen.
+struct BackendErrorTests {
+    private func firestoreError(_ code: Int, _ message: String = "") -> Error {
+        NSError(domain: "FIRFirestoreErrorDomain", code: code, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+
+    @Test func missingIndex() {
+        let error = BackendError(firestoreError(9, "The query requires an index. You can create it here: https://console.firebase.google.com/..."))
+        #expect(error == .missingIndex)
+        #expect(error.localizedDescription.contains("index"))
+        #expect(!error.localizedDescription.contains("https://"))
+    }
+
+    @Test func otherFailedPreconditionKeepsItsMessage() {
+        #expect(BackendError(firestoreError(9, "Something else")) == .other("Something else"))
+    }
+
+    @Test func permissionAndOffline() {
+        #expect(BackendError(firestoreError(7)) == .permissionDenied)
+        #expect(BackendError(firestoreError(14)) == .offline)
+    }
+
+    @Test func nonFirestoreErrorsPassThrough() {
+        let error = NSError(domain: "Other", code: 7, userInfo: [NSLocalizedDescriptionKey: "Boom"])
+        #expect(BackendError(error) == .other("Boom"))
+    }
+}

@@ -11,6 +11,8 @@ struct OrderDetailView: View {
     @Environment(AppSession.self) private var session
     @State private var order: Order?
     @State private var hasLoaded = false
+    @State private var loadError: String?
+    @State private var attempt = 0
     @State private var isConfirmingCancel = false
     @State private var isConfirmingDelivery = false
     @State private var isWorking = false
@@ -24,7 +26,12 @@ struct OrderDetailView: View {
 
     var body: some View {
         Group {
-            if let order {
+            if let loadError {
+                LoadFailedView(title: "Couldn't load this order", message: loadError) {
+                    self.loadError = nil
+                    attempt += 1
+                }
+            } else if let order {
                 content(order)
                     .safeAreaInset(edge: .bottom) { courierActionBar(order) }
             } else if hasLoaded {
@@ -35,10 +42,14 @@ struct OrderDetailView: View {
         }
         .navigationTitle(order?.storeName ?? "Order")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: orderID) {
-            for await value in session.orders.order(id: orderID) {
-                order = value
-                hasLoaded = true
+        .task(id: "\(orderID)/\(attempt)") {
+            do {
+                for try await value in session.orders.order(id: orderID) {
+                    order = value
+                    hasLoaded = true
+                }
+            } catch {
+                loadError = error.localizedDescription
             }
         }
         .alert(

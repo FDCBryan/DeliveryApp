@@ -49,25 +49,25 @@ final class InMemoryOrderRepository: OrderRepository {
 
     // MARK: Streams
 
-    func customerOrders(customerID: String) -> AsyncStream<[Order]> {
+    func customerOrders(customerID: String) -> AsyncThrowingStream<[Order], Error> {
         stream { repo in
             repo.orders.values.filter { $0.customerID == customerID }.sorted { $0.createdAt > $1.createdAt }
         }
     }
 
-    func availableOrders() -> AsyncStream<[Order]> {
+    func availableOrders() -> AsyncThrowingStream<[Order], Error> {
         stream { repo in
             repo.orders.values.filter { $0.status == .placed }.sorted { $0.createdAt < $1.createdAt }
         }
     }
 
-    func courierOrders(courierID: String) -> AsyncStream<[Order]> {
+    func courierOrders(courierID: String) -> AsyncThrowingStream<[Order], Error> {
         stream { repo in
             repo.orders.values.filter { $0.courierID == courierID }.sorted { $0.updatedAt > $1.updatedAt }
         }
     }
 
-    func order(id: String) -> AsyncStream<Order?> {
+    func order(id: String) -> AsyncThrowingStream<Order?, Error> {
         stream { repo in repo.orders[id] }
     }
 
@@ -78,8 +78,9 @@ final class InMemoryOrderRepository: OrderRepository {
         for notify in observers.values { notify() }
     }
 
-    private func stream<Value: Sendable>(_ select: @escaping (InMemoryOrderRepository) -> Value) -> AsyncStream<Value> {
-        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+    /// Never throws: in-memory data can't fail to load.
+    private func stream<Value: Sendable>(_ select: @escaping (InMemoryOrderRepository) -> Value) -> AsyncThrowingStream<Value, Error> {
+        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let id = UUID()
             observers[id] = { [weak self] in
                 guard let self else { return }

@@ -7,6 +7,7 @@ struct AvailableOrdersView: View {
     @State private var orders: [Order] = []
     @State private var hasActiveDelivery = false
     @State private var hasLoaded = false
+    @State private var loadError: String?
 
     var body: some View {
         @Bindable var router = router
@@ -29,7 +30,12 @@ struct AvailableOrdersView: View {
                 }
             }
             .overlay {
-                if hasLoaded && orders.isEmpty {
+                if let loadError {
+                    LoadFailedView(message: loadError) {
+                        self.loadError = nil
+                        router.reloadToken += 1
+                    }
+                } else if hasLoaded && orders.isEmpty {
                     ContentUnavailableView("No orders waiting", systemImage: "tray", description: Text("New orders appear here as customers place them."))
                 }
             }
@@ -37,16 +43,24 @@ struct AvailableOrdersView: View {
             .navigationDestination(for: String.self) { id in
                 OrderDetailView(orderID: id, onAccepted: router.showActiveDelivery)
             }
-            .task {
-                for await value in session.orders.availableOrders() {
-                    orders = value
-                    hasLoaded = true
+            .task(id: router.reloadToken) {
+                do {
+                    for try await value in session.orders.availableOrders() {
+                        orders = value
+                        hasLoaded = true
+                    }
+                } catch {
+                    loadError = error.localizedDescription
                 }
             }
-            .task(id: session.user?.id) {
+            .task(id: "\(session.user?.id ?? "-")/\(router.reloadToken)") {
                 guard let user = session.user else { return }
-                for await mine in session.orders.courierOrders(courierID: user.id) {
-                    hasActiveDelivery = mine.contains(where: \.status.isActive)
+                do {
+                    for try await mine in session.orders.courierOrders(courierID: user.id) {
+                        hasActiveDelivery = mine.contains(where: \.status.isActive)
+                    }
+                } catch {
+                    loadError = error.localizedDescription
                 }
             }
         }

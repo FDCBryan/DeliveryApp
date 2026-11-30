@@ -22,9 +22,14 @@ struct CourierTabView: View {
                 .tag(CourierRouter.Tab.profile)
         }
         .environment(router)
-        .task {
-            for await orders in session.orders.availableOrders() {
-                availableCount = orders.count
+        .task(id: router.reloadToken) {
+            // The Available tab shows the error; the badge just clears until Retry.
+            do {
+                for try await orders in session.orders.availableOrders() {
+                    availableCount = orders.count
+                }
+            } catch {
+                availableCount = 0
             }
         }
     }
