@@ -1,6 +1,6 @@
 # DeliveryApp — Project Status
 
-Last updated: 2026-11-27 · Branch: `claude/vigilant-fermi-f7d385`
+Last updated: 2026-11-30 · Branch: `claude/vigilant-fermi-f7d385`
 
 DeliveryApp is one iOS app with two roles: **customers** order food from many stores, and **couriers** deliver it. Each order comes from one store. The full plan, with data models, order rules, the Firebase layout and milestones, is in [PLAN.md](PLAN.md).
 
@@ -10,7 +10,7 @@ DeliveryApp is one iOS app with two roles: **customers** order food from many st
 |---|---|
 | M1 — Foundation (models, data layer, sign-in, roles, tests) | ✅ Done |
 | M2 — Customer flow (browse → cart → checkout → track → cancel) | ✅ Done, checked on the simulator |
-| M3 — Courier flow (available → accept → picked up → delivered) | ✅ Built and unit-tested · ⚠️ not yet walked through on the simulator |
+| M3 — Courier flow (available → accept → picked up → delivered) | ✅ Done, checked on the simulator |
 | M4 — Firebase backend | ⏳ Not started |
 | M5 — Polish and TestFlight | ⏳ Not started |
 | Later — store owners, notifications, maps, payments, … | ⏳ Not started |
@@ -60,6 +60,16 @@ DeliveryApp is one iOS app with two roles: **customers** order food from many st
 - Red/yellow brand palette (inspired by Jollibee's colors, in original shades), with light and dark variants.
 - **Store creation rules,** ready for the store-owner feature: a new store must have a JPEG or PNG logo of 2 MB or less (checked from the file's contents). It also needs a name, cuisine, address, a fee that isn't negative, and a delivery time between 5 and 180 minutes. See `StoreDraft`.
 
+### Checked on the simulator (iPhone 17, iOS 27)
+- **Customer:** browse stores, add to cart, check out, and land on tracking.
+- **Courier:**
+  - Available list with badge
+  - accept, which jumps to Active
+  - picked up, then delivered with cash confirmation
+  - "Delivery complete" screen
+  - History totals
+- **Both sides:** switching to the customer shows the order as Delivered.
+
 ### Tests
 - **69 unit tests (Swift Testing), all passing** (the count treats each multi-input test as one). They cover:
   - the order status rules
@@ -91,9 +101,6 @@ DeliveryApp is one iOS app with two roles: **customers** order food from many st
 ---
 
 ## 3. Not done yet (in the plan)
-
-### M3 follow-up
-- [ ] Walk through the courier flow on the simulator: accept, pick up, deliver, and the customer seeing each step. The unit tests already cover this logic end to end.
 
 ### M4 — Firebase backend
 - [ ] Create the Firebase project and register the app. This needs the final bundle ID (see open questions).
