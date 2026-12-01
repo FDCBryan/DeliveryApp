@@ -17,6 +17,9 @@ final class AppSession {
     var cart = Cart()
     /// Pre-fills the next checkout.
     private(set) var lastDeliveryAddress: Address?
+    /// How delivery fees are priced by distance. Loaded from the backend by
+    /// `refreshDeliverySettings()`; the standard rates until then.
+    private(set) var deliverySettings = DeliverySettings.standard
 
     init(auth: any AuthRepository, stores: any StoreRepository, orders: any OrderRepository, hasDemoAccounts: Bool = false) {
         self.auth = auth
@@ -48,12 +51,62 @@ final class AppSession {
         lastDeliveryAddress = nil
     }
 
+    /// Fetches the current delivery rates. Keeps the last known rates if that fails.
+    func refreshDeliverySettings() async {
+        if let settings = try? await stores.deliverySettings() {
+            deliverySettings = settings
+        }
+    }
+
+    /// Delivery fee and distance for the cart's store to `address` at the current rates.
+    func deliveryQuote(to address: Address) throws(DeliveryQuoteError) -> DeliveryQuote? {
+        guard let store = cart.store else { return nil }
+        return try DeliveryPricing.quote(from: store, to: address, settings: deliverySettings)
+    }
+
+    enum FeeEstimate: Equatable {
+        /// The fee to the customer's last pinned location.
+        case exact(Int)
+        /// No pinned location yet: the lowest possible fee.
+        case startingAt(Int)
+        case tooFar
+    }
+
+    /// What store screens show before checkout: the real fee to the customer's last pinned
+    /// location when there is one, otherwise the starting price.
+    func deliveryFeeEstimate(for store: Store) -> FeeEstimate {
+        if let address = lastDeliveryAddress, address.coordinate != nil {
+            switch Result(catching: { () throws(DeliveryQuoteError) in
+                try DeliveryPricing.quote(from: store, to: address, settings: deliverySettings)
+            }) {
+            case let .success(quote): return .exact(quote.fee)
+            case .failure(.tooFar): return .tooFar
+            case .failure: break
+            }
+        }
+        return .startingAt(deliverySettings.baseFee)
+    }
+
+    /// One-line form for store cards, e.g. "₱73", "from ₱49", "Too far".
+    func deliveryFeeText(for store: Store) -> String {
+        switch deliveryFeeEstimate(for: store) {
+        case let .exact(fee): fee == 0 ? "Free" : Money.format(fee)
+        case let .startingAt(fee): "from " + Money.format(fee)
+        case .tooFar: "Too far"
+        }
+    }
+
     /// Places the cart as an order. The cart is cleared only if the order went through.
-    func checkout(deliveryAddress: Address) async throws -> Order {
+    /// Rates are re-read first; if the fee is no longer `shownFee` the order isn't placed,
+    /// so the customer never pays a fee they didn't see.
+    func checkout(deliveryAddress: Address, shownFee: Int) async throws -> Order {
         guard let user, user.role == .customer else { throw OrderError.notAllowed }
         guard let store = cart.store, !cart.isEmpty else { throw OrderError.emptyOrder }
+        await refreshDeliverySettings()
+        let quote = try DeliveryPricing.quote(from: store, to: deliveryAddress, settings: deliverySettings)
+        guard quote.fee == shownFee else { throw DeliveryQuoteError.feeChanged }
         let order = try await orders.placeOrder(
-            customer: user, store: store, items: cart.orderItems, deliveryAddress: deliveryAddress
+            customer: user, store: store, items: cart.orderItems, deliveryAddress: deliveryAddress, quote: quote
         )
         cart.clear()
         lastDeliveryAddress = deliveryAddress

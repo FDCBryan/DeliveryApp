@@ -6,7 +6,7 @@ import Testing
 struct OrderTransitionTests {
     private func placed() throws -> Order {
         try Order.new(id: "o1", customer: Fixture.customer, store: Fixture.store, items: Fixture.items,
-                      deliveryAddress: Fixture.address, now: Fixture.now)
+                      deliveryAddress: Fixture.address, quote: Fixture.quote, now: Fixture.now)
     }
 
     @Test func acceptFillsCourierAndTime() throws {
@@ -71,7 +71,7 @@ struct SignUpDetailsTests {
 struct FirestoreCodingTests {
     @Test func orderRoundTrip() throws {
         var order = try Order.new(id: "o1", customer: Fixture.customer, store: Fixture.store, items: Fixture.items,
-                                  deliveryAddress: Address(line: "9 Home Rd", note: "Gate 2"), now: Fixture.now)
+                                  deliveryAddress: Address(line: "9 Home Rd", note: "Gate 2"), quote: Fixture.quote, now: Fixture.now)
         order = try order.accepted(by: Fixture.courier, at: Fixture.now.addingTimeInterval(120))
 
         let document = try FirestoreCoding.encode(order)
@@ -87,7 +87,7 @@ struct FirestoreCodingTests {
 
     @Test func unassignedOrderOmitsCourierFields() throws {
         let order = try Order.new(id: "o2", customer: Fixture.customer, store: Fixture.store, items: Fixture.items,
-                                  deliveryAddress: Fixture.address, now: Fixture.now)
+                                  deliveryAddress: Fixture.address, quote: Fixture.quote, now: Fixture.now)
         let document = try FirestoreCoding.encode(order)
         // firestore.rules treats a missing courierID as "not yet accepted".
         #expect(document["courierID"] == nil)

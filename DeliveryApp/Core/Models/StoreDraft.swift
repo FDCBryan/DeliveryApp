@@ -23,8 +23,8 @@ nonisolated struct StoreDraft: Sendable {
     var name = ""
     var tagline = ""
     var cuisine = ""
+    /// Must be pinned on a map: delivery fees are priced by distance from the store.
     var address = Address(line: "")
-    var deliveryFee = 0
     var deliveryMinutes = 30
     var logo: ImageUpload?
     var cover: ImageUpload?
@@ -34,7 +34,7 @@ nonisolated struct StoreDraft: Sendable {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw .missingName }
         guard !cuisine.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw .missingCuisine }
         guard !address.line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw .missingAddress }
-        guard deliveryFee >= 0 else { throw .invalidDeliveryFee }
+        guard address.coordinate != nil else { throw .missingLocation }
         guard (5...180).contains(deliveryMinutes) else { throw .invalidDeliveryTime }
         guard let logo else { throw .missingLogo }
         try Self.check(logo, field: .logo)
@@ -53,7 +53,7 @@ nonisolated enum StoreValidationError: Error, Equatable, LocalizedError {
     case missingName
     case missingCuisine
     case missingAddress
-    case invalidDeliveryFee
+    case missingLocation
     case invalidDeliveryTime
     case missingLogo
     case unsupportedImage(ImageField)
@@ -64,7 +64,7 @@ nonisolated enum StoreValidationError: Error, Equatable, LocalizedError {
         case .missingName: "Enter the store name."
         case .missingCuisine: "Choose a cuisine."
         case .missingAddress: "Enter the store address."
-        case .invalidDeliveryFee: "The delivery fee can't be negative."
+        case .missingLocation: "Pin the store's location on the map."
         case .invalidDeliveryTime: "Delivery time must be between 5 and 180 minutes."
         case .missingLogo: "Add your store logo."
         case let .unsupportedImage(field): "The \(field.rawValue) must be a JPEG or PNG image."

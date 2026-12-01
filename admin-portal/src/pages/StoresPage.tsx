@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import StoreLogo from '../components/StoreLogo';
 import { listStores, setStoreFlag } from '../lib/data';
-import { formatMoney } from '../lib/money';
 import type { Store } from '../lib/types';
 
 export default function StoresPage() {
@@ -45,7 +44,7 @@ export default function StoresPage() {
                 <th />
                 <th>Store</th>
                 <th>Cuisine</th>
-                <th className="num">Delivery fee</th>
+                <th>Location</th>
                 <th className="num">Time</th>
                 <th>Open</th>
                 <th>Featured</th>
@@ -61,7 +60,7 @@ export default function StoresPage() {
                     <div className="muted">{store.address?.line}</div>
                   </td>
                   <td>{store.cuisine}</td>
-                  <td className="num">{store.deliveryFee === 0 ? 'Free' : formatMoney(store.deliveryFee)}</td>
+                  <td>{store.address?.latitude != null ? 'Pinned' : <span className="error-text">Not set</span>}</td>
                   <td className="num">{store.deliveryMinutes} min</td>
                   <td>
                     <label className="check">

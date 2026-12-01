@@ -21,10 +21,10 @@ final class InMemoryOrderRepository: OrderRepository {
 
     // MARK: Commands
 
-    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address) async throws -> Order {
+    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote) async throws -> Order {
         let order = try Order.new(
             id: makeID(), customer: customer, store: store, items: items,
-            deliveryAddress: deliveryAddress, now: now()
+            deliveryAddress: deliveryAddress, quote: quote, now: now()
         )
         save(order)
         return order

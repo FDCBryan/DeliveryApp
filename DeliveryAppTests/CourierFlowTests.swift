@@ -5,7 +5,7 @@ import Testing
 struct NextCourierStepTests {
     private func order(status: OrderStatus, courierID: String?) throws -> Order {
         var order = try Order.new(id: "o", customer: Fixture.customer, store: Fixture.store, items: Fixture.items,
-                                  deliveryAddress: Fixture.address, now: Fixture.now)
+                                  deliveryAddress: Fixture.address, quote: Fixture.quote, now: Fixture.now)
         order.status = status
         order.courierID = courierID
         return order
@@ -59,7 +59,8 @@ struct CourierSessionTests {
         let store = MockData.stores.first { $0.id == "store-chicken" }!
         let wings = MockData.menuItems.first { $0.id == "chicken-wings" }!
         session.cart.add(wings, from: store)
-        let placed = try await session.checkout(deliveryAddress: Address(line: "9 Home Rd"))
+        let placed = try await session.checkout(deliveryAddress: MockData.anaHome,
+                                                 shownFee: try DeliveryPricing.quote(from: store, to: MockData.anaHome, settings: .standard).fee)
 
         try await signIn(session, as: .courier)
         var available = session.orders.availableOrders().makeAsyncIterator()
@@ -108,7 +109,8 @@ struct CourierSessionTests {
         try await signIn(session, as: .customer)
         let store = MockData.stores.first { $0.id == "store-bakery" }!
         session.cart.add(MockData.menuItems.first { $0.id == "bakery-coffee" }!, from: store)
-        let order = try await session.checkout(deliveryAddress: Address(line: "9 Home Rd"))
+        let order = try await session.checkout(deliveryAddress: MockData.anaHome,
+                                                 shownFee: try DeliveryPricing.quote(from: store, to: MockData.anaHome, settings: .standard).fee)
         try await session.cancelOrder(id: order.id)
 
         try await signIn(session, as: .courier)

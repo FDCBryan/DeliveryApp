@@ -17,10 +17,13 @@ protocol StoreRepository: AnyObject {
     func menu(storeID: String) async throws -> [MenuItem]
     /// Logo image bytes saved by the web portal, or nil if the store has none.
     func logo(storeID: String, version: Int) async throws -> Data?
+    /// How delivery fees are priced by distance, set by an admin in the web portal.
+    /// `DeliverySettings.standard` until one has been saved.
+    func deliverySettings() async throws -> DeliverySettings
 }
 
 protocol OrderRepository: AnyObject {
-    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address) async throws -> Order
+    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote) async throws -> Order
 
     /// Claims a placed order for a courier. Must be atomic: when two couriers accept
     /// the same order, exactly one succeeds and the other gets `OrderError.alreadyTaken`.

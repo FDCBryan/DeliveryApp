@@ -81,15 +81,24 @@ struct OrderDetailView: View {
                     }
                 }
                 LabeledContent("Subtotal", value: Money.format(order.subtotal))
-                LabeledContent("Delivery fee", value: Money.format(order.deliveryFee))
+                LabeledContent {
+                    Text(Money.format(order.deliveryFee))
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Delivery fee")
+                        if let km = order.distanceKm {
+                            Text(DeliveryPricing.distanceText(km)).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
                 LabeledContent("Total") {
                     Text(Money.format(order.total)).bold()
                 }
             }
 
             Section("Delivery") {
-                addressRow(title: "Pick up", detail: "\(order.storeName), \(order.storeAddress.line)", mapsQuery: order.storeAddress.line)
-                addressRow(title: "Drop off", detail: order.deliveryAddress.line, mapsQuery: order.deliveryAddress.line)
+                addressRow(title: "Pick up", detail: "\(order.storeName), \(order.storeAddress.line)", destination: order.storeAddress)
+                addressRow(title: "Drop off", detail: order.deliveryAddress.line, destination: order.deliveryAddress)
                 if let note = order.deliveryAddress.note {
                     LabeledContent("Note", value: note)
                 }
@@ -262,7 +271,7 @@ extension OrderDetailView {
 
     /// Title and address stacked on the left, a directions button on the right for couriers.
     /// (A LabeledContent with a trailing Link rendered rows hundreds of points tall in a List.)
-    private func addressRow(title: String, detail: String, mapsQuery: String) -> some View {
+    private func addressRow(title: String, detail: String, destination: Address) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -271,7 +280,7 @@ extension OrderDetailView {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            if isCourierView, let url = Self.mapsURL(for: mapsQuery) {
+            if isCourierView, let url = Self.mapsURL(for: destination) {
                 Link(destination: url) {
                     Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
                         .font(.title2)
@@ -282,9 +291,11 @@ extension OrderDetailView {
         }
     }
 
-    private static func mapsURL(for address: String) -> URL? {
+    /// Directions in Apple Maps: to the exact pin when the place has one, else a search for the text.
+    static func mapsURL(for address: Address) -> URL? {
         var components = URLComponents(string: "https://maps.apple.com/")
-        components?.queryItems = [URLQueryItem(name: "daddr", value: address)]
+        let destination = address.coordinate.map { "\($0.latitude),\($0.longitude)" } ?? address.line
+        components?.queryItems = [URLQueryItem(name: "daddr", value: destination)]
         return components?.url
     }
 

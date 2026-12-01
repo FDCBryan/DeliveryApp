@@ -24,7 +24,7 @@ DeliveryApp is one iOS app with two roles: **customers** order food from many st
   - search by store name, cuisine or description
   - cuisine filter chips
   - a swipeable deals banner and a "Popular near you" row
-  - compact store cards showing delivery time, fee and a free-delivery badge
+  - compact store cards showing delivery time and the delivery fee: the real fee to the customer's last pinned location, or "from" the base fee until they've pinned one
 - **Store logos:** every store has its own logo. Until a real logo image exists, a round badge shows the store's initials on its own color (e.g. BB, CC).
 - **Store page:**
   - a stretchy banner behind a see-through navigation bar
@@ -37,7 +37,8 @@ DeliveryApp is one iOS app with two roles: **customers** order food from many st
   - items from one store only: adding from another store asks to start a new cart
   - quantity steppers, capped at 20 per item
 - **Checkout:**
-  - delivery address and an optional note for the courier
+  - a map pin for the delivery location (starts at the phone's location if allowed), plus the address and an optional note for the courier
+  - **delivery fee by distance** from the store, shown with the distance before ordering; too-far locations can't order (see [ADMIN-PORTAL.md](ADMIN-PORTAL.md#how-delivery-fees-work))
   - cash on delivery
   - subtotal, delivery fee and total
   - the last-used address is filled in next time
@@ -141,7 +142,7 @@ Still to do:
 - [ ] Picking the delivery address on a map (MapKit + location permission).
 
 ### Open questions (decisions needed — PLAN.md §10)
-1. **Currency and region**, and whether the delivery fee is flat per store or by distance. Prices currently show **USD as a placeholder**.
+1. **Currency:** prices still show **USD as a placeholder**. Delivery fees are now priced by distance (decided 2026-11-30).
 2. Can anyone sign up as a courier, or must couriers be approved first?
 3. ~~Bundle ID~~: kept as `com.DeliveryApp.DeliveryApp` for now; Firebase is registered with it.
 4. ~~Real store data~~: real stores are added through the admin portal.

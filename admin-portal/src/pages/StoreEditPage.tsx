@@ -1,35 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import LocationPicker from '../components/LocationPicker';
 import MenuEditor from '../components/MenuEditor';
 import StoreLogo from '../components/StoreLogo';
 import { deleteLogo, deleteStore, getStore, saveLogo, saveStore } from '../lib/data';
 import { LogoError, logoDataURL, prepareLogo } from '../lib/image';
-import { moneyInput, parseMoney } from '../lib/money';
+import { empty, validateStoreForm, type Form } from '../lib/storeForm';
 import { newStoreID, type Store } from '../lib/types';
-
-type Form = {
-  name: string;
-  tagline: string;
-  cuisine: string;
-  address: string;
-  deliveryFee: string;
-  deliveryMinutes: string;
-  isOpen: boolean;
-  isFeatured: boolean;
-};
-
-const empty: Form = { name: '', tagline: '', cuisine: '', address: '', deliveryFee: '0.00', deliveryMinutes: '30', isOpen: true, isFeatured: false };
-
-/** Same checks as the app's StoreDraft.validate() (logo is optional here; see docs/ADMIN-PORTAL.md). */
-export function validateStoreForm(form: Form): string | null {
-  if (!form.name.trim()) return 'Enter the store name.';
-  if (!form.cuisine.trim()) return 'Enter a cuisine, e.g. Burgers.';
-  if (!form.address.trim()) return 'Enter the store address.';
-  if (parseMoney(form.deliveryFee) === null) return 'Delivery fee must be an amount like 2.99 (0 for free).';
-  const minutes = Number(form.deliveryMinutes);
-  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 180) return 'Delivery time must be 5–180 minutes.';
-  return null;
-}
 
 export default function StoreEditPage() {
   const { storeID } = useParams();
@@ -57,7 +34,10 @@ export default function StoreEditPage() {
             tagline: found.tagline ?? '',
             cuisine: found.cuisine ?? '',
             address: found.address?.line ?? '',
-            deliveryFee: moneyInput(found.deliveryFee),
+            location:
+              found.address?.latitude != null && found.address?.longitude != null
+                ? { latitude: found.address.latitude, longitude: found.address.longitude }
+                : undefined,
             deliveryMinutes: String(found.deliveryMinutes),
             isOpen: found.isOpen,
             isFeatured: found.isFeatured ?? false,
@@ -98,8 +78,11 @@ export default function StoreEditPage() {
         name: form.name.trim(),
         tagline: form.tagline.trim(),
         cuisine: form.cuisine.trim(),
-        address: { ...(store?.address ?? {}), line: form.address.trim() },
-        deliveryFee: parseMoney(form.deliveryFee)!,
+        address: {
+          ...(store?.address ?? {}),
+          line: form.address.trim(),
+          ...(form.location ?? {}),
+        },
         deliveryMinutes: Number(form.deliveryMinutes),
         isOpen: form.isOpen,
         isFeatured: form.isFeatured,
@@ -165,8 +148,16 @@ export default function StoreEditPage() {
           <label className="field">Cuisine<input type="text" placeholder="Burgers" value={form.cuisine} onChange={(e) => set('cuisine', e.target.value)} /></label>
           <label className="field full">Tagline<input type="text" placeholder="Smash burgers, fries and shakes" value={form.tagline} onChange={(e) => set('tagline', e.target.value)} /></label>
           <label className="field full">Address<input type="text" value={form.address} onChange={(e) => set('address', e.target.value)} /></label>
-          <label className="field">Delivery fee<input type="text" inputMode="decimal" value={form.deliveryFee} onChange={(e) => set('deliveryFee', e.target.value)} /></label>
           <label className="field">Delivery time (minutes)<input type="number" min={5} max={180} value={form.deliveryMinutes} onChange={(e) => set('deliveryMinutes', e.target.value)} /></label>
+          <div className="field full">
+            Location
+            <LocationPicker value={form.location} onChange={(c) => set('location', c)} />
+            <span className="muted">
+              {form.location
+                ? `Pinned at ${form.location.latitude.toFixed(5)}, ${form.location.longitude.toFixed(5)} — drag the pin or click elsewhere to move it.`
+                : 'Click the store’s spot on the map. Delivery fees are worked out from here.'}
+            </span>
+          </div>
           <label className="check"><input type="checkbox" checked={form.isOpen} onChange={(e) => set('isOpen', e.target.checked)} />Open (visible in the app)</label>
           <label className="check"><input type="checkbox" checked={form.isFeatured} onChange={(e) => set('isFeatured', e.target.checked)} />Featured ("Popular near you")</label>
         </div>

@@ -10,6 +10,7 @@ export default function Layout() {
         <div className="brand">DeliveryApp Admin</div>
         <NavLink to="/" end>Dashboard</NavLink>
         <NavLink to="/stores">Stores</NavLink>
+        <NavLink to="/delivery">Delivery fees</NavLink>
         <div className="spacer" />
         <span className="env">{usingEmulator ? 'LOCAL EMULATOR' : projectID}</span>
         <div className="who">{user?.email}</div>

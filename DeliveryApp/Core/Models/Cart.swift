@@ -26,9 +26,9 @@ nonisolated struct Cart: Hashable, Sendable {
 
     var isEmpty: Bool { lines.isEmpty }
     var itemCount: Int { lines.reduce(0) { $0 + $1.quantity } }
+    /// Items only. The delivery fee depends on where the order goes (`DeliveryPricing`), so
+    /// checkout adds it once the customer pins their location.
     var subtotal: Int { lines.reduce(0) { $0 + $1.lineTotal } }
-    var deliveryFee: Int { isEmpty ? 0 : store?.deliveryFee ?? 0 }
-    var total: Int { subtotal + deliveryFee }
 
     var orderItems: [OrderItem] {
         lines.map { OrderItem($0.item, quantity: $0.quantity) }

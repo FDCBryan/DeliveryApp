@@ -98,6 +98,7 @@ struct StoreListView: View {
     }
 
     private func load() async {
+        await session.refreshDeliverySettings()
         do {
             stores = try await session.stores.openStores()
             errorMessage = nil
@@ -172,10 +173,6 @@ struct Promo: Identifiable, Hashable {
 
     static func make(from stores: [Store]) -> [Promo] {
         var promos: [Promo] = []
-        if let free = stores.first(where: { $0.deliveryFee == 0 }) {
-            promos.append(Promo(id: "free-\(free.id)", title: "Free delivery",
-                                subtitle: "Every order from \(free.name)", symbol: "bicycle", store: free, style: .red))
-        }
         if let fastest = stores.min(by: { $0.deliveryMinutes < $1.deliveryMinutes }) {
             promos.append(Promo(id: "fast-\(fastest.id)", title: "Hungry now?",
                                 subtitle: "\(fastest.name) delivers in \(fastest.deliveryTimeText)", symbol: "bolt.fill",
@@ -248,7 +245,6 @@ private struct FeaturedStoreCard: View {
             FoodArtwork(imageURL: store.imageURL, symbol: store.symbolName, seed: store.id, symbolSize: 32)
                 .frame(width: 220, height: 110)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay(alignment: .topLeading) { FreeDeliveryBadge(store: store) }
                 .overlay(alignment: .bottomTrailing) { StoreLogo(store: store, size: 40).padding(8) }
             Text(store.name)
                 .font(.subheadline.weight(.semibold))
@@ -270,7 +266,6 @@ struct StoreCard: View {
                 .frame(height: 110)
                 .frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay(alignment: .topLeading) { FreeDeliveryBadge(store: store) }
             HStack(alignment: .top, spacing: 10) {
                 StoreLogo(store: store, size: 44)
                 VStack(alignment: .leading, spacing: 3) {
@@ -296,33 +291,19 @@ struct StoreCard: View {
 }
 
 private struct StoreMeta: View {
+    @Environment(AppSession.self) private var session
     let store: Store
 
     var body: some View {
         HStack(spacing: 10) {
             Label(store.deliveryTimeText, systemImage: "clock")
-            Label(store.deliveryFee == 0 ? "Free" : Money.format(store.deliveryFee), systemImage: "bicycle")
+            Label(session.deliveryFeeText(for: store), systemImage: "bicycle")
         }
         .font(.caption)
         .foregroundStyle(.secondary)
     }
 }
 
-private struct FreeDeliveryBadge: View {
-    let store: Store
-
-    var body: some View {
-        if store.deliveryFee == 0 {
-            Text("Free delivery")
-                .font(.caption2.weight(.heavy))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Brand.yellow, in: RoundedRectangle(cornerRadius: 6))
-                .foregroundStyle(Brand.onYellow)
-                .padding(8)
-        }
-    }
-}
 
 #Preview {
     StoreListView()

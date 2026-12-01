@@ -6,6 +6,7 @@ import NotAdminPage from './pages/NotAdminPage';
 import DashboardPage from './pages/DashboardPage';
 import StoresPage from './pages/StoresPage';
 import StoreEditPage from './pages/StoreEditPage';
+import DeliverySettingsPage from './pages/DeliverySettingsPage';
 
 function Gate() {
   const { user, admin, loading } = useAuth();
@@ -19,6 +20,7 @@ function Gate() {
         <Route path="stores" element={<StoresPage />} />
         <Route path="stores/new" element={<StoreEditPage />} />
         <Route path="stores/:storeID" element={<StoreEditPage />} />
+        <Route path="delivery" element={<DeliverySettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

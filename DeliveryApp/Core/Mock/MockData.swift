@@ -15,19 +15,19 @@ enum MockData {
     ]
 
     static let stores: [Store] = [
-        Store(id: "store-burger", name: "Burger Barn", address: Address(line: "12 Main St"), isOpen: true, deliveryFee: 299,
+        Store(id: "store-burger", name: "Burger Barn", address: Address(line: "12 Main St", latitude: 14.5547, longitude: 121.0244), isOpen: true,
               cuisine: "Burgers", deliveryMinutes: 25, tagline: "Smash burgers, fries and shakes", isFeatured: true),
-        Store(id: "store-noodle", name: "Noodle House", address: Address(line: "48 Market Ave"), isOpen: true, deliveryFee: 199,
+        Store(id: "store-noodle", name: "Noodle House", address: Address(line: "48 Market Ave", latitude: 14.5636, longitude: 121.0332), isOpen: true,
               cuisine: "Noodles", deliveryMinutes: 30, tagline: "Ramen, pho and dumplings"),
-        Store(id: "store-bakery", name: "Corner Bakery", address: Address(line: "3 Elm Rd"), isOpen: true, deliveryFee: 149,
+        Store(id: "store-bakery", name: "Corner Bakery", address: Address(line: "3 Elm Rd", latitude: 14.5512, longitude: 121.017), isOpen: true,
               cuisine: "Bakery", deliveryMinutes: 20, tagline: "Fresh bread, pastries and coffee"),
-        Store(id: "store-pizza", name: "Slice Society", address: Address(line: "77 Bay St"), isOpen: true, deliveryFee: 249,
+        Store(id: "store-pizza", name: "Slice Society", address: Address(line: "77 Bay St", latitude: 14.5378, longitude: 121.0014), isOpen: true,
               cuisine: "Pizza", deliveryMinutes: 35, tagline: "Wood-fired pizza by the slice or pie", isFeatured: true),
-        Store(id: "store-bowls", name: "Green Bowl Co.", address: Address(line: "5 River Walk"), isOpen: true, deliveryFee: 199,
+        Store(id: "store-bowls", name: "Green Bowl Co.", address: Address(line: "5 River Walk", latitude: 14.5583, longitude: 121.0451), isOpen: true,
               cuisine: "Healthy", deliveryMinutes: 20, tagline: "Salads, grain bowls and juices"),
-        Store(id: "store-chicken", name: "Crispy Coop", address: Address(line: "210 North Rd"), isOpen: true, deliveryFee: 0,
+        Store(id: "store-chicken", name: "Crispy Coop", address: Address(line: "210 North Rd", latitude: 14.5764, longitude: 121.0352), isOpen: true,
               cuisine: "Chicken", deliveryMinutes: 25, tagline: "Fried chicken, rice meals and sides", isFeatured: true),
-        Store(id: "store-closed", name: "Late Night Tacos", address: Address(line: "90 Harbor Blvd"), isOpen: false, deliveryFee: 249,
+        Store(id: "store-closed", name: "Late Night Tacos", address: Address(line: "90 Harbor Blvd", latitude: 14.5306, longitude: 120.9955), isOpen: false,
               cuisine: "Mexican", deliveryMinutes: 30, tagline: "Tacos and burritos after dark"),
     ]
 
@@ -91,20 +91,25 @@ enum MockData {
         }
     }
 
+    /// Sample delivery locations, a few km from the sample stores.
+    static let anaHome = Address(line: "221 Oak St, Apt 4", latitude: 14.5701, longitude: 121.0485)
+    static let carlaHome = Address(line: "7 Pine Ct", latitude: 14.5421, longitude: 121.0538)
+
     /// Two open orders for couriers to see and one finished delivery for history.
     static func orders(now: Date = Date()) -> [Order] {
-        func make(_ id: String, _ customer: AppUser, _ storeID: String, _ lines: [(String, Int)], _ address: String, minutesAgo: Double) -> Order {
+        func make(_ id: String, _ customer: AppUser, _ storeID: String, _ lines: [(String, Int)], _ address: Address, minutesAgo: Double) -> Order {
             let store = stores.first { $0.id == storeID }!
             let items = lines.map { itemID, qty in OrderItem(menuItems.first { $0.id == itemID }!, quantity: qty) }
+            let quote = try! DeliveryPricing.quote(from: store, to: address, settings: .standard)
             return try! Order.new(
                 id: id, customer: customer, store: store, items: items,
-                deliveryAddress: Address(line: address), now: now.addingTimeInterval(-minutesAgo * 60)
+                deliveryAddress: address, quote: quote, now: now.addingTimeInterval(-minutesAgo * 60)
             )
         }
 
-        let placed1 = make("order-1001", customer, "store-burger", [("burger-classic", 2), ("burger-fries", 1)], "221 Oak St, Apt 4", minutesAgo: 6)
-        let placed2 = make("order-1002", otherCustomer, "store-noodle", [("noodle-ramen", 1), ("noodle-dumpling", 2)], "7 Pine Ct", minutesAgo: 2)
-        var delivered = make("order-0990", customer, "store-bakery", [("bakery-croissant", 3), ("bakery-coffee", 2)], "221 Oak St, Apt 4", minutesAgo: 60 * 26)
+        let placed1 = make("order-1001", customer, "store-burger", [("burger-classic", 2), ("burger-fries", 1)], anaHome, minutesAgo: 6)
+        let placed2 = make("order-1002", otherCustomer, "store-noodle", [("noodle-ramen", 1), ("noodle-dumpling", 2)], carlaHome, minutesAgo: 2)
+        var delivered = make("order-0990", customer, "store-bakery", [("bakery-croissant", 3), ("bakery-coffee", 2)], anaHome, minutesAgo: 60 * 26)
         delivered.courierID = courier.id
         delivered.courierName = courier.name
         delivered.courierPhone = courier.phone

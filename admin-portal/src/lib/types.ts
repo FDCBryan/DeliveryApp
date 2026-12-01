@@ -13,8 +13,6 @@ export type Store = {
   name: string;
   address: Address;
   isOpen: boolean;
-  /** Minor units (cents). */
-  deliveryFee: number;
   cuisine: string;
   deliveryMinutes: number;
   tagline: string;
@@ -70,6 +68,8 @@ export type Order = {
   subtotal: number;
   deliveryFee: number;
   total: number;
+  /** Straight-line km the fee was based on; missing on orders from before distance pricing. */
+  distanceKm?: number;
   deliveryAddress: Address;
   status: OrderStatus;
   createdAt: Date;
