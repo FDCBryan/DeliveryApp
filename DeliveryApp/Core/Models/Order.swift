@@ -36,6 +36,9 @@ nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
     let subtotal: Int
     let deliveryFee: Int
     let total: Int
+    /// Straight-line km from store to customer the fee was based on. nil on orders placed
+    /// before fees depended on distance.
+    var distanceKm: Double? = nil
     let deliveryAddress: Address
     var status: OrderStatus
     let createdAt: Date
@@ -92,6 +95,7 @@ nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
         store: Store,
         items: [OrderItem],
         deliveryAddress: Address,
+        quote: DeliveryQuote,
         now: Date
     ) throws(OrderError) -> Order {
         guard customer.role == .customer else { throw .notAllowed }
@@ -114,8 +118,9 @@ nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
             courierPhone: nil,
             items: items,
             subtotal: subtotal,
-            deliveryFee: store.deliveryFee,
-            total: subtotal + store.deliveryFee,
+            deliveryFee: quote.fee,
+            total: subtotal + quote.fee,
+            distanceKm: quote.distanceKm,
             deliveryAddress: deliveryAddress,
             status: .placed,
             createdAt: now,

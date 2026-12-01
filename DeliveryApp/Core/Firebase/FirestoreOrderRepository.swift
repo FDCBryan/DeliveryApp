@@ -21,11 +21,11 @@ final class FirestoreOrderRepository: OrderRepository {
 
     // MARK: Commands
 
-    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address) async throws -> Order {
+    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote) async throws -> Order {
         let ref = orders.document()
         let order = try Order.new(
             id: ref.documentID, customer: customer, store: store, items: items,
-            deliveryAddress: deliveryAddress, now: Date()
+            deliveryAddress: deliveryAddress, quote: quote, now: Date()
         )
         try await ref.setData(FirestoreCoding.encode(order))
         return order

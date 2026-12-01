@@ -6,7 +6,7 @@ struct InMemoryOrderRepositoryTests {
     let repo = Fixture.repository()
 
     private func place(by customer: AppUser? = nil) async throws -> Order {
-        try await repo.placeOrder(customer: customer ?? Fixture.customer, store: Fixture.store, items: Fixture.items, deliveryAddress: Fixture.address)
+        try await repo.placeOrder(customer: customer ?? Fixture.customer, store: Fixture.store, items: Fixture.items, deliveryAddress: Fixture.address, quote: Fixture.quote)
     }
 
     @Test func fullDeliveryLifecycle() async throws {

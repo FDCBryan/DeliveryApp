@@ -1,7 +1,8 @@
+import MapKit
 import SwiftUI
 
-/// Cart and checkout in one sheet: adjust quantities, enter the delivery address,
-/// review the total, and place the order (cash on delivery in v1).
+/// Cart and checkout in one sheet: adjust quantities, pin and describe the delivery location,
+/// review the total (delivery fee by distance), and place the order (cash on delivery in v1).
 struct CartView: View {
     @Environment(AppSession.self) private var session
     @Environment(CustomerRouter.self) private var router
@@ -9,6 +10,8 @@ struct CartView: View {
 
     @State private var addressLine = ""
     @State private var note = ""
+    @State private var pinned: Coordinate?
+    @State private var isPickingLocation = false
     @State private var isPlacing = false
     @State private var errorMessage: String?
     @State private var isConfirmingClear = false
@@ -18,6 +21,25 @@ struct CartView: View {
 
     private var trimmedAddress: String {
         addressLine.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var deliveryAddress: Address {
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Address(line: trimmedAddress, note: trimmedNote.isEmpty ? nil : trimmedNote,
+                       latitude: pinned?.latitude, longitude: pinned?.longitude)
+    }
+
+    /// Fee and distance for the pinned spot, or why there isn't one yet.
+    private var quote: Result<DeliveryQuote, DeliveryQuoteError>? {
+        do {
+            return try session.deliveryQuote(to: deliveryAddress).map { .success($0) }
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private var fee: Int? {
+        if case let .success(quote) = quote { quote.fee } else { nil }
     }
 
     var body: some View {
@@ -52,6 +74,14 @@ struct CartView: View {
                 if addressLine.isEmpty, let last = session.lastDeliveryAddress {
                     addressLine = last.line
                     note = last.note ?? ""
+                    pinned = last.coordinate
+                }
+            }
+            // Fresh rates each time the cart opens; checkout checks them again before ordering.
+            .task { await session.refreshDeliverySettings() }
+            .sheet(isPresented: $isPickingLocation) {
+                if let store = session.cart.store {
+                    LocationPickerView(store: store, initial: pinned) { pinned = $0 }
                 }
             }
         }
@@ -87,6 +117,7 @@ struct CartView: View {
             }
 
             Section {
+                locationRow
                 TextField("Street, building, unit", text: $addressLine, axis: .vertical)
                     .textContentType(.fullStreetAddress)
                     .lineLimit(1...3)
@@ -97,8 +128,10 @@ struct CartView: View {
             } header: {
                 Text("Deliver to")
             } footer: {
-                if trimmedAddress.isEmpty {
-                    Text("Enter where the courier should bring your order.")
+                if pinned == nil {
+                    Text("Pin your location so we can work out the delivery fee.")
+                } else if trimmedAddress.isEmpty {
+                    Text("Add the street, building or unit so the courier can find you.")
                 }
             }
 
@@ -108,11 +141,16 @@ struct CartView: View {
 
             Section {
                 LabeledContent("Subtotal", value: Money.format(cart.subtotal))
-                LabeledContent("Delivery fee", value: cart.deliveryFee == 0 ? "Free" : Money.format(cart.deliveryFee))
+                deliveryFeeRow
                 LabeledContent {
-                    Text(Money.format(cart.total)).bold()
+                    Text(fee.map { Money.format(cart.subtotal + $0) } ?? "–").bold()
                 } label: {
                     Text("Total").bold()
+                }
+            } footer: {
+                if case let .failure(error) = quote, error != .deliveryLocationMissing {
+                    Label(error.localizedDescription, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Brand.red)
                 }
             }
             .monospacedDigit()
@@ -125,10 +163,62 @@ struct CartView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) { placeOrderButton(total: cart.total) }
+        .safeAreaInset(edge: .bottom) { placeOrderButton(total: fee.map { cart.subtotal + $0 }) }
     }
 
-    private func placeOrderButton(total: Int) -> some View {
+    /// Map preview of the pinned spot, or a button to pin one. Either opens the picker.
+    private var locationRow: some View {
+        Button { isPickingLocation = true } label: {
+            if let pinned {
+                ZStack {
+                    Map(initialPosition: .region(MKCoordinateRegion(
+                        center: pinned.clLocation,
+                        span: MKCoordinateSpan(latitudeDelta: 0.005, longitudeDelta: 0.005)
+                    ))) {
+                        Marker("Delivery", coordinate: pinned.clLocation).tint(Brand.red)
+                    }
+                    .id(pinned) // re-centre when the pin moves
+                    .allowsHitTesting(false)
+                    .frame(height: 140)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    Text("Change")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.regularMaterial, in: Capsule())
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        .padding(8)
+                }
+            } else {
+                Label("Pin your location on the map", systemImage: "mappin.and.ellipse")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Brand.red)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(pinned == nil ? "Pin your location on the map" : "Change delivery location")
+    }
+
+    private var deliveryFeeRow: some View {
+        LabeledContent {
+            if let fee {
+                Text(fee == 0 ? "Free" : Money.format(fee))
+            } else {
+                Text("–").foregroundStyle(.secondary)
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Delivery fee")
+                if case let .success(quote) = quote {
+                    Text(DeliveryPricing.distanceText(quote.distanceKm) + " away")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func placeOrderButton(total: Int?) -> some View {
         Button(action: placeOrder) {
             HStack {
                 if isPlacing {
@@ -137,7 +227,9 @@ struct CartView: View {
                     Text("Place order")
                 }
                 Spacer()
-                Text(Money.format(total)).monospacedDigit()
+                if let total {
+                    Text(Money.format(total)).monospacedDigit()
+                }
             }
             .font(.headline)
             .foregroundStyle(.white)
@@ -153,20 +245,19 @@ struct CartView: View {
     }
 
     private var canPlace: Bool {
-        !isPlacing && !trimmedAddress.isEmpty && !session.cart.isEmpty
+        !isPlacing && !trimmedAddress.isEmpty && !session.cart.isEmpty && fee != nil
     }
 
     private func placeOrder() {
-        guard canPlace else { return }
+        guard canPlace, let fee else { return }
         focusedField = nil
         isPlacing = true
         errorMessage = nil
-        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        let address = Address(line: trimmedAddress, note: trimmedNote.isEmpty ? nil : trimmedNote)
+        let address = deliveryAddress
         Task {
             defer { isPlacing = false }
             do {
-                let order = try await session.checkout(deliveryAddress: address)
+                let order = try await session.checkout(deliveryAddress: address, shownFee: fee)
                 router.showOrder(order.id)
             } catch {
                 errorMessage = error.localizedDescription

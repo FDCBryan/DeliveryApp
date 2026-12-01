@@ -123,6 +123,7 @@ private struct StretchyBanner: View {
 }
 
 private struct StoreInfoHeader: View {
+    @Environment(AppSession.self) private var session
     let store: Store
 
     var body: some View {
@@ -137,7 +138,7 @@ private struct StoreInfoHeader: View {
             HStack(spacing: 0) {
                 info(store.deliveryTimeText, caption: "Delivery", symbol: "clock")
                 Divider().frame(height: 32)
-                info(store.deliveryFee == 0 ? "Free" : Money.format(store.deliveryFee), caption: "Delivery fee", symbol: "bicycle")
+                deliveryFeeInfo
                 Divider().frame(height: 32)
                 info(store.cuisine, caption: "Cuisine", symbol: store.symbolName)
             }
@@ -149,6 +150,15 @@ private struct StoreInfoHeader: View {
                 .foregroundStyle(.secondary)
         }
         .padding()
+    }
+
+    /// "US$49.00 / Delivery fee from" before a location is pinned; the exact fee after.
+    @ViewBuilder private var deliveryFeeInfo: some View {
+        switch session.deliveryFeeEstimate(for: store) {
+        case let .exact(fee): info(fee == 0 ? "Free" : Money.format(fee), caption: "Delivery fee", symbol: "bicycle")
+        case let .startingAt(fee): info(Money.format(fee), caption: "Delivery fee from", symbol: "bicycle")
+        case .tooFar: info("Too far", caption: "From your location", symbol: "bicycle")
+        }
     }
 
     private func info(_ value: String, caption: String, symbol: String) -> some View {

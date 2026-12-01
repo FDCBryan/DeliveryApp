@@ -3,12 +3,31 @@
 A small web app in [`admin-portal/`](../admin-portal) for running DeliveryApp's stores. It talks straight to Firestore with the Firebase JS SDK; there is no server of its own.
 
 - **Dashboard:** revenue and order counts for today and the last 7 days, orders by status, recent orders, number of users.
-- **Stores:** list, open/close and featured toggles, create, edit and delete.
-- **Store editor:** name, cuisine, tagline, address, delivery fee and time, and a logo upload. The menu editor covers items, prices, categories, popular and available flags, and order.
+- **Stores:** list, open/close and featured toggles, create, edit and delete. The list flags stores whose location isn't set.
+- **Store editor:** name, cuisine, tagline, address, a map to pin the store's location, delivery time, and a logo upload. The menu editor covers items, prices, categories, popular and available flags, and order.
+- **Delivery fees:** the rates every delivery is priced at (see below), with a preview of what customers pay at a few distances.
 
 Only **admins** can use it. An admin is a user whose UID has a document in `admins/{uid}`. That collection can't be written from any client (the rules say `write: if false`), so admins are added in the Firebase console only.
 
 Everything fits the free Spark plan: Firestore, Auth and Hosting, and no Cloud Functions or Cloud Storage.
+
+## How delivery fees work
+
+The fee depends on the straight-line distance between the store's pin and the customer's pin:
+
+> fee = **base fee** + (km beyond the **included distance**) × **price per km**, rounded up to a whole currency unit.
+> Customers farther than the **maximum distance** can't order from that store.
+
+| Where | What |
+|---|---|
+| `config/delivery` | `{ baseFee, includedKm, perKmFee, maxKm }`, money in minor units. Saved on the **Delivery fees** page. Until it's saved, the app and the rules use the standard rates: 49.00 for the first 3 km, 10.00 per km after, up to 10 km. |
+| `stores/{id}.address` | `latitude` / `longitude`, set by clicking the map in the store editor. An open store must have them; the rules refuse to open a store without a pin. |
+| `orders/{id}` | `deliveryFee` and `distanceKm`, fixed when the order is placed. Changing the rates later doesn't change existing orders. |
+
+- **Customer's pin:** at checkout the customer moves a map pin to their door. The map starts at their current location if they allow it. The fee and distance are shown before they place the order, and the order isn't placed if the rates changed in the meantime.
+- **Server check:** the security rules recompute the distance from both pins and refuse an order whose fee or distance doesn't match the current rates. The formula lives in three places that must stay identical: `DeliveryPricing.swift` (app), `admin-portal/src/lib/delivery.ts` (portal preview) and `firebase/firestore.rules`. Each has tests or emulator checks with the same example distances.
+- **Why straight-line:** it's free and instant, and the rules can check it. Road routes would need a paid maps API or would have to be trusted from the phone. Straight-line distance is usually 20–40% shorter than the road, so set the per-km price with that in mind.
+- **The map in the portal** uses OpenStreetMap tiles through Leaflet: free, no API key, attribution shown on the map.
 
 ## How logos are stored
 

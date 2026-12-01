@@ -31,7 +31,7 @@
       }
     }
   ],
-  "exportedAt" : "2026-11-30T02:34:26Z",
+  "exportedAt" : "2026-11-30T09:57:58Z",
   "menuItems" : [
     {
       "category" : "Burgers",
@@ -410,14 +410,17 @@
   ],
   "orders" : [
     {
-      "createdAt" : "2026-11-30T02:28:26Z",
+      "createdAt" : "2026-11-30T09:51:58Z",
       "customerID" : "user-customer-1",
       "customerName" : "Ana Reyes",
       "customerPhone" : "555-0101",
       "deliveryAddress" : {
-        "line" : "221 Oak St, Apt 4"
+        "latitude" : 14.5701,
+        "line" : "221 Oak St, Apt 4",
+        "longitude" : 121.0485
       },
-      "deliveryFee" : 299,
+      "deliveryFee" : 5100,
+      "distanceKm" : 3.111491909491264,
       "id" : "order-1001",
       "items" : [
         {
@@ -435,23 +438,28 @@
       ],
       "status" : "placed",
       "storeAddress" : {
-        "line" : "12 Main St"
+        "latitude" : 14.5547,
+        "line" : "12 Main St",
+        "longitude" : 121.0244
       },
       "storeID" : "store-burger",
       "storeName" : "Burger Barn",
       "subtotal" : 2147,
-      "total" : 2446,
-      "updatedAt" : "2026-11-30T02:28:26Z"
+      "total" : 7247,
+      "updatedAt" : "2026-11-30T09:51:58Z"
     },
     {
-      "createdAt" : "2026-11-30T02:32:26Z",
+      "createdAt" : "2026-11-30T09:55:58Z",
       "customerID" : "user-customer-2",
       "customerName" : "Carla Lim",
       "customerPhone" : "555-0303",
       "deliveryAddress" : {
-        "line" : "7 Pine Ct"
+        "latitude" : 14.5421,
+        "line" : "7 Pine Ct",
+        "longitude" : 121.0538
       },
-      "deliveryFee" : 199,
+      "deliveryFee" : 5200,
+      "distanceKm" : 3.264195348997336,
       "id" : "order-1002",
       "items" : [
         {
@@ -469,26 +477,31 @@
       ],
       "status" : "placed",
       "storeAddress" : {
-        "line" : "48 Market Ave"
+        "latitude" : 14.5636,
+        "line" : "48 Market Ave",
+        "longitude" : 121.0332
       },
       "storeID" : "store-noodle",
       "storeName" : "Noodle House",
       "subtotal" : 2697,
-      "total" : 2896,
-      "updatedAt" : "2026-11-30T02:32:26Z"
+      "total" : 7897,
+      "updatedAt" : "2026-11-30T09:55:58Z"
     },
     {
       "courierID" : "user-courier-1",
       "courierName" : "Ben Cruz",
       "courierPhone" : "555-0202",
-      "createdAt" : "2026-11-29T00:34:26Z",
+      "createdAt" : "2026-11-29T07:57:58Z",
       "customerID" : "user-customer-1",
       "customerName" : "Ana Reyes",
       "customerPhone" : "555-0101",
       "deliveryAddress" : {
-        "line" : "221 Oak St, Apt 4"
+        "latitude" : 14.5701,
+        "line" : "221 Oak St, Apt 4",
+        "longitude" : 121.0485
       },
-      "deliveryFee" : 149,
+      "deliveryFee" : 5900,
+      "distanceKm" : 3.9931859042983326,
       "id" : "order-0990",
       "items" : [
         {
@@ -506,22 +519,25 @@
       ],
       "status" : "delivered",
       "storeAddress" : {
-        "line" : "3 Elm Rd"
+        "latitude" : 14.5512,
+        "line" : "3 Elm Rd",
+        "longitude" : 121.017
       },
       "storeID" : "store-bakery",
       "storeName" : "Corner Bakery",
       "subtotal" : 1875,
-      "total" : 2024,
-      "updatedAt" : "2026-11-29T01:09:26Z"
+      "total" : 7775,
+      "updatedAt" : "2026-11-29T08:32:58Z"
     }
   ],
   "stores" : [
     {
       "address" : {
-        "line" : "12 Main St"
+        "latitude" : 14.5547,
+        "line" : "12 Main St",
+        "longitude" : 121.0244
       },
       "cuisine" : "Burgers",
-      "deliveryFee" : 299,
       "deliveryMinutes" : 25,
       "id" : "store-burger",
       "isFeatured" : true,
@@ -531,10 +547,11 @@
     },
     {
       "address" : {
-        "line" : "48 Market Ave"
+        "latitude" : 14.5636,
+        "line" : "48 Market Ave",
+        "longitude" : 121.0332
       },
       "cuisine" : "Noodles",
-      "deliveryFee" : 199,
       "deliveryMinutes" : 30,
       "id" : "store-noodle",
       "isFeatured" : false,
@@ -544,10 +561,11 @@
     },
     {
       "address" : {
-        "line" : "3 Elm Rd"
+        "latitude" : 14.5512,
+        "line" : "3 Elm Rd",
+        "longitude" : 121.017
       },
       "cuisine" : "Bakery",
-      "deliveryFee" : 149,
       "deliveryMinutes" : 20,
       "id" : "store-bakery",
       "isFeatured" : false,
@@ -557,10 +575,11 @@
     },
     {
       "address" : {
-        "line" : "77 Bay St"
+        "latitude" : 14.5378,
+        "line" : "77 Bay St",
+        "longitude" : 121.0014
       },
       "cuisine" : "Pizza",
-      "deliveryFee" : 249,
       "deliveryMinutes" : 35,
       "id" : "store-pizza",
       "isFeatured" : true,
@@ -570,10 +589,11 @@
     },
     {
       "address" : {
-        "line" : "5 River Walk"
+        "latitude" : 14.5583,
+        "line" : "5 River Walk",
+        "longitude" : 121.0451
       },
       "cuisine" : "Healthy",
-      "deliveryFee" : 199,
       "deliveryMinutes" : 20,
       "id" : "store-bowls",
       "isFeatured" : false,
@@ -583,10 +603,11 @@
     },
     {
       "address" : {
-        "line" : "210 North Rd"
+        "latitude" : 14.5764,
+        "line" : "210 North Rd",
+        "longitude" : 121.0352
       },
       "cuisine" : "Chicken",
-      "deliveryFee" : 0,
       "deliveryMinutes" : 25,
       "id" : "store-chicken",
       "isFeatured" : true,
@@ -596,10 +617,11 @@
     },
     {
       "address" : {
-        "line" : "90 Harbor Blvd"
+        "latitude" : 14.5306,
+        "line" : "90 Harbor Blvd",
+        "longitude" : 120.9955
       },
       "cuisine" : "Mexican",
-      "deliveryFee" : 249,
       "deliveryMinutes" : 30,
       "id" : "store-closed",
       "isFeatured" : false,

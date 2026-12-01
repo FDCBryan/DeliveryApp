@@ -11,8 +11,7 @@ struct StoreDraftTests {
         var draft = StoreDraft()
         draft.name = "Taco Town"
         draft.cuisine = "Mexican"
-        draft.address = Address(line: "1 Main St")
-        draft.deliveryFee = 199
+        draft.address = Address(line: "1 Main St", latitude: 14.55, longitude: 121.02)
         draft.logo = Self.png
         return draft
     }
@@ -66,10 +65,10 @@ struct StoreDraftTests {
         #expect(throws: StoreValidationError.missingAddress) { try draft.validate() }
     }
 
-    @Test func feeAndTimeBounds() {
+    @Test func locationAndTimeBounds() {
         var draft = valid()
-        draft.deliveryFee = -1
-        #expect(throws: StoreValidationError.invalidDeliveryFee) { try draft.validate() }
+        draft.address = Address(line: "1 Main St")
+        #expect(throws: StoreValidationError.missingLocation) { try draft.validate() }
         draft = valid()
         draft.deliveryMinutes = 0
         #expect(throws: StoreValidationError.invalidDeliveryTime) { try draft.validate() }
@@ -78,7 +77,7 @@ struct StoreDraftTests {
 
 struct StoreMonogramTests {
     private func store(_ name: String) -> Store {
-        Store(id: name, name: name, address: Address(line: "x"), isOpen: true, deliveryFee: 0)
+        Store(id: name, name: name, address: Address(line: "x"), isOpen: true)
     }
 
     @Test(arguments: [

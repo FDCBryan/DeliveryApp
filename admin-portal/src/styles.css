@@ -53,7 +53,7 @@ button.danger { background: white; color: var(--red); border: 1px solid var(--re
 button.small { padding: 5px 10px; font-size: 13px; }
 button:disabled { opacity: .5; cursor: default; }
 
-label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+label.field, div.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 input[type=text], input[type=email], input[type=password], input[type=number], textarea, select {
   font: inherit; color: var(--ink); padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: white;
 }
@@ -98,3 +98,8 @@ code { background: #f0f0f3; padding: 1px 5px; border-radius: 5px; font-size: 13p
 .menu-item.unavailable { opacity: .65; }
 .menu-item .form { grid-template-columns: 2fr 1fr 1fr; }
 .category { margin: 18px 0 8px; font-weight: 800; }
+
+/* Store location map (Leaflet) */
+.location-map { height: 320px; border-radius: 12px; border: 1px solid var(--line); margin: 4px 0 6px; z-index: 0; }
+.store-pin { background: var(--red); border: 3px solid white; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.error-text { color: var(--red); font-weight: 600; }

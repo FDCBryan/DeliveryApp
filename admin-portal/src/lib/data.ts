@@ -17,6 +17,7 @@ import {
   type DocumentData,
 } from 'firebase/firestore';
 import { firebase } from './firebase';
+import { STANDARD_SETTINGS, type DeliverySettings } from './delivery';
 import type { MenuItem, Order, OrderStatus, Store } from './types';
 
 // Collection names match the app's FirestorePath.
@@ -26,6 +27,8 @@ const LOGOS = 'storeLogos';
 const ORDERS = 'orders';
 const USERS = 'users';
 const ADMINS = 'admins';
+const CONFIG = 'config';
+const DELIVERY_SETTINGS = 'delivery';
 
 const db = () => firebase().db;
 
@@ -141,4 +144,16 @@ export async function countOrdersByStatus(status: OrderStatus): Promise<number> 
 
 export async function countUsers(role: 'customer' | 'courier'): Promise<number> {
   return (await getCountFromServer(query(collection(db(), USERS), where('role', '==', role)))).data().count;
+}
+
+// ── Delivery fee settings ────────────────────────────────────────────────
+/** config/delivery, or the standard rates if none have been saved yet. */
+export async function getDeliverySettings(): Promise<{ settings: DeliverySettings; saved: boolean }> {
+  const snapshot = await getDoc(doc(db(), CONFIG, DELIVERY_SETTINGS));
+  if (!snapshot.exists()) return { settings: STANDARD_SETTINGS, saved: false };
+  return { settings: snapshot.data() as DeliverySettings, saved: true };
+}
+
+export async function saveDeliverySettings(settings: DeliverySettings): Promise<void> {
+  await setDoc(doc(db(), CONFIG, DELIVERY_SETTINGS), settings);
 }

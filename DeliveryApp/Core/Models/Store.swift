@@ -13,8 +13,6 @@ nonisolated struct Store: Identifiable, Codable, Hashable, Sendable {
     /// alternative to Cloud Storage). Bumped on every change so cached copies refresh.
     var logoVersion: Int?
     var isOpen: Bool
-    /// Flat per-store fee in minor units.
-    var deliveryFee: Int
     var cuisine: String = ""
     /// Typical delivery time in minutes, shown as a range on the store card.
     var deliveryMinutes: Int = 30
