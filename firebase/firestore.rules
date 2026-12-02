@@ -2,7 +2,7 @@ rules_version = '2';
 
 // DeliveryApp security rules. They mirror the app's order rules
 // (Order.accepted / Order.moved, OrderStatus.canTransition) so a modified or
-// buggy client can't skip them. See docs/PLAN.md §5–6 and docs/M4-FIREBASE.md.
+// buggy client can't skip them. See docs/ARCHITECTURE.md ("Order lifecycle", "Security rules").
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -191,7 +191,7 @@ service cloud.firestore {
         || (hasRole('courier') && resource.data.status == 'placed'));
 
       // NOTE: rules can't add up the item lines, so the subtotal itself is not
-      // re-checked here. A Cloud Function should recompute prices (STATUS.md, M4).
+      // re-checked here. A Cloud Function should recompute prices (docs/FIREBASE.md, "Known gaps").
       allow create: if hasRole('customer')
         && request.resource.data.id == orderId
         && request.resource.data.customerID == request.auth.uid

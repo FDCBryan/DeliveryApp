@@ -16,7 +16,7 @@ nonisolated struct ImageUpload: Hashable, Sendable {
 
 /// What a store owner fills in to create a store. A logo is required;
 /// the cover photo is optional (the store page falls back to a placeholder).
-/// The backend must apply the same rules (docs/PLAN.md §6).
+/// The backend must apply the same rules (docs/ARCHITECTURE.md, "Store logos").
 nonisolated struct StoreDraft: Sendable {
     static let maxImageBytes = 2 * 1024 * 1024
 

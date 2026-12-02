@@ -8,7 +8,7 @@ nonisolated struct CartLine: Identifiable, Hashable, Sendable {
     var lineTotal: Int { item.price * quantity }
 }
 
-/// The customer's cart. Holds items from one store only (docs/PLAN.md §2);
+/// The customer's cart. Holds items from one store only (docs/ARCHITECTURE.md, "Key decisions");
 /// adding from another store asks the customer to start a new cart.
 nonisolated struct Cart: Hashable, Sendable {
     static let maxQuantity = 20
