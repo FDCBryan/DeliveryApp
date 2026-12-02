@@ -1,113 +1,74 @@
 # Admin portal
 
-A small web app in [`admin-portal/`](../admin-portal) for running DeliveryApp's stores. It talks straight to Firestore with the Firebase JS SDK; there is no server of its own.
+A web app in [`admin-portal/`](../admin-portal) for running DeliveryApp's stores. It talks straight to Firestore with the Firebase JS SDK and has no server of its own. It's live at **https://deliveryapp-acec8.web.app**.
 
-- **Dashboard:** revenue and order counts for today and the last 7 days, orders by status, recent orders, number of users.
-- **Stores:** list, open/close and featured toggles, create, edit and delete. The list flags stores whose location isn't set.
-- **Store editor:** name, cuisine, tagline, address, a map to pin the store's location, delivery time, and a logo upload. The menu editor covers items, prices, categories, popular and available flags, and order.
-- **Delivery fees:** the rates every delivery is priced at (see below), with a preview of what customers pay at a few distances.
+## What it does
 
-Only **admins** can use it. An admin is a user whose UID has a document in `admins/{uid}`. That collection can't be written from any client (the rules say `write: if false`), so admins are added in the Firebase console only.
-
-Everything fits the free Spark plan: Firestore, Auth and Hosting, and no Cloud Functions or Cloud Storage.
-
-## How delivery fees work
-
-The fee depends on the straight-line distance between the store's pin and the customer's pin:
-
-> fee = **base fee** + (km beyond the **included distance**) × **price per km**, rounded up to a whole currency unit.
-> Customers farther than the **maximum distance** can't order from that store.
-
-| Where | What |
+| Page | |
 |---|---|
-| `config/delivery` | `{ baseFee, includedKm, perKmFee, maxKm }`, money in minor units. Saved on the **Delivery fees** page. Until it's saved, the app and the rules use the standard rates: ₱49 for the first 3 km, ₱10 per km after, up to 10 km. |
-| `stores/{id}.address` | `latitude` / `longitude`, set by clicking the map in the store editor. An open store must have them; the rules refuse to open a store without a pin. |
-| `orders/{id}` | `deliveryFee` and `distanceKm`, fixed when the order is placed. Changing the rates later doesn't change existing orders. |
+| **Dashboard** | Revenue and order counts for today and the last 7 days, orders by status, recent orders, number of users. Revenue counts delivered orders only. |
+| **Stores** | All stores, with open/closed and featured toggles. Flags any store whose location isn't set. |
+| **Store editor** | Name, cuisine, tagline and address. Also a **map** to pin the store's location (click, or drag the pin), the delivery time, the logo, and the **menu** (items, prices, categories, popular and available flags, order). |
+| **Delivery fees** | Base fee, the distance it covers, the price per km after that, and the maximum distance, with a preview of what customers pay. These rates apply to every store. |
 
-- **Customer's pin:** at checkout the customer taps **Use my current location** or picks their spot on a map. The map can also jump to their current location. The fee and distance are shown before they place the order, and the order isn't placed if the rates changed in the meantime.
-- **Server check:** the security rules recompute the distance from both pins and refuse an order whose fee or distance doesn't match the current rates. The formula lives in three places that must stay identical: `DeliveryPricing.swift` (app), `admin-portal/src/lib/delivery.ts` (portal preview) and `firebase/firestore.rules`. Each has tests or emulator checks with the same example distances.
-- **Why straight-line:** it's free and instant, and the rules can check it. Road routes would need a paid maps API or would have to be trusted from the phone. Straight-line distance is usually 20–40% shorter than the road, so set the per-km price with that in mind.
-- **The map in the portal** uses OpenStreetMap tiles through Leaflet: free, no API key, attribution shown on the map.
+How fees and logos work behind the scenes: [ARCHITECTURE.md](ARCHITECTURE.md#delivery-pricing).
 
-## How logos are stored
+Things to know:
+- **Opening a store needs a pin.** Fees are priced from the store's location, so the portal and the rules both refuse to open a store without one.
+- **Logos are processed for you.** Any JPEG or PNG works; the portal crops it to a square and shrinks it to 256 × 256, at most 200 KB.
+- **Prices are in pesos.** Type them like `49` or `49.50`.
+- **Changes reach the app quickly.** New checkouts use new rates right away; orders already placed keep their fee.
 
-Logos are kept **in Firestore as bytes**, not in Cloud Storage, so the project stays on the free plan:
+## Who can use it
 
-| Where | What |
-|---|---|
-| `storeLogos/{storeID}` | `{ image: bytes, contentType: "image/jpeg" \| "image/png", version: number }` |
-| `stores/{storeID}.logoVersion` | the same `version`, so apps know when to fetch the logo again |
+- **Admins only:** an admin is a user listed in `admins/{uid}`; see [FIREBASE.md](FIREBASE.md#admins).
+- **Anyone else:** can open the site, and even create an account, but then only sees "Not an admin yet". The rules block everything else.
+- **Not indexed:** the page asks search engines not to list it.
 
-- **In the portal:** it crops the picked image to a square and resizes it to 256 × 256. It saves it as JPEG, stepping down the quality until it fits in **200 KB** (the rules reject anything bigger, and anything that isn't JPEG or PNG).
-- **In the app:** it loads the logo once per `logoVersion` and keeps it in memory. A store without a logo shows its monogram instead.
-- **Logo optional for now:** the portal lets you save a store without a logo. The app's `StoreDraft` will require one when store owners sign up themselves (step 2).
+## Run it locally
 
-## Run it locally against the emulator
-
-No Firebase project or config is needed for this.
-
-```bash
-firebase emulators:start --project demo-deliveryapp --only auth,firestore
-```
+Against the **emulator** (no config needed), with the emulator running as in [FIREBASE.md](FIREBASE.md#local-emulator):
 
 ```bash
 cd admin-portal && npm install && npm run dev:emulator
 ```
 
-1. Open the printed URL and create an account on the sign-in page. It then shows "Not an admin yet" with your UID.
-2. Make that UID an admin in the emulator, which bypasses the rules with the `owner` token:
+To make yourself an admin in the emulator, create an account in the portal and copy the UID it shows. Then run this, which bypasses the rules with the emulator's `owner` token:
 
-   ```bash
-   curl -X PATCH -H 'Authorization: Bearer owner' -H 'Content-Type: application/json' -d '{"fields":{}}' "http://127.0.0.1:8080/v1/projects/demo-deliveryapp/databases/(default)/documents/admins/<UID>"
-   ```
+```bash
+curl -X PATCH -H 'Authorization: Bearer owner' -H 'Content-Type: application/json' -d '{"fields":{}}' "http://127.0.0.1:8080/v1/projects/demo-deliveryapp/databases/(default)/documents/admins/<UID>"
+```
 
-3. Reload the page. The dashboard opens.
+Against the **live project**, you need `admin-portal/.env.local`; copy `.env.example` and fill in the web app's `apiKey` and `appId`. Then:
 
-To see the stores in the iOS app, run it with `-firebaseEmulator YES` (see [M4-FIREBASE.md](M4-FIREBASE.md)).
+```bash
+cd admin-portal && npm run dev
+```
 
-## Use it with the real project (`deliveryapp-acec8`)
+## Publish
 
-1. **Register a web app.** In the Firebase console, open Project settings → General → Your apps → Add app → Web. Hosting can be ticked here or skipped.
-2. **Fill in the config.** Copy `admin-portal/.env.example` to `admin-portal/.env.local` and paste `apiKey` and `appId` from the web app's config. These values identify the project but aren't secrets, since the rules do the protecting. `.env.local` is git-ignored anyway.
-3. **Sign in to the Firebase CLI** (yourself, once):
-
-   ```bash
-   firebase login
-   ```
-
-4. **Deploy rules and indexes**, from the repo root:
-
-   ```bash
-   firebase deploy --project prod --only firestore:rules,firestore:indexes
-   ```
-
-5. **Create your admin account.** Run `cd admin-portal && npm run dev`, open the page and create an account. Copy the UID shown on the "Not an admin yet" page.
-6. **Make yourself an admin.** In the Firebase console, open Firestore → Start collection `admins` and add a document whose ID is that UID. It can have no fields.
-7. **Reload.** You can now add stores, logos and menus, and they show up in the app.
-
-### Publish it on Firebase Hosting (optional)
+From an up-to-date `main`:
 
 ```bash
 cd admin-portal && npm run build && cd .. && firebase deploy --project prod --only hosting
 ```
 
-The site is served at `https://deliveryapp-acec8.web.app`. Anyone can open the page, but only admins can read or change anything. The page also asks search engines not to index it.
+Both addresses, `deliveryapp-acec8.web.app` and `deliveryapp-acec8.firebaseapp.com`, update together. Hosting is free on the Spark plan.
 
 ## Checks
 
-| What | How |
-|---|---|
-| Unit tests: money parsing, logo sizing, dashboard sums | `cd admin-portal && npm test` |
-| Type check and production build | `cd admin-portal && npm run build` |
+```bash
+cd admin-portal && npm test
+```
 
-These were checked by hand against the emulator on 2026-11-30:
-- **Admin:** can create a store, upload its logo, and add and edit menu items.
-- **Plain signed-in user:** is denied editing stores, menus and logos, and can't make themselves an admin.
-- **Logo limits:** a logo over 200 KB or in another format is denied.
-- **iOS app (customer):** lists the new store with its logo, and its menu grouped by category.
+```bash
+cd admin-portal && npm run build
+```
+
+The first runs the tests (money, delivery pricing, logo sizing, dashboard sums, store form); the second runs the type check and the production build.
 
 ## Not done yet
 
-- **Store-owner self sign-up with admin approval (step 2):** owners would register and submit a store, and an admin approves it in the portal.
-- **Order management:** the portal only shows orders. Cancelling or reassigning them would need extra rules.
-- **Automated rules tests:** the checks above were run by hand, not with `@firebase/rules-unit-testing`.
+- **Store owners:** self sign-up with admin approval.
+- **Orders:** the portal only shows them; it can't cancel or reassign them.
+- **Rules tests:** none are automated yet.

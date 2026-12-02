@@ -13,7 +13,7 @@ struct DeliveryAppApp: App {
 
     /// Picks the backend:
     /// 1. Debug `-demoRole customer|courier`: sample data, already signed in (screenshots, UI tests).
-    /// 2. Debug `-firebaseEmulator YES`: the local Firebase Emulator Suite (docs/M4-FIREBASE.md).
+    /// 2. Debug `-firebaseEmulator YES`: the local Firebase Emulator Suite (docs/FIREBASE.md).
     /// 3. GoogleService-Info.plist in the app: the real Firebase project.
     /// 4. Otherwise: in-memory sample data, as before M4.
     private static func makeSession() -> AppSession {
