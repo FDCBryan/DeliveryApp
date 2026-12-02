@@ -20,11 +20,11 @@ The fee depends on the straight-line distance between the store's pin and the cu
 
 | Where | What |
 |---|---|
-| `config/delivery` | `{ baseFee, includedKm, perKmFee, maxKm }`, money in minor units. Saved on the **Delivery fees** page. Until it's saved, the app and the rules use the standard rates: 49.00 for the first 3 km, 10.00 per km after, up to 10 km. |
+| `config/delivery` | `{ baseFee, includedKm, perKmFee, maxKm }`, money in minor units. Saved on the **Delivery fees** page. Until it's saved, the app and the rules use the standard rates: ₱49 for the first 3 km, ₱10 per km after, up to 10 km. |
 | `stores/{id}.address` | `latitude` / `longitude`, set by clicking the map in the store editor. An open store must have them; the rules refuse to open a store without a pin. |
 | `orders/{id}` | `deliveryFee` and `distanceKm`, fixed when the order is placed. Changing the rates later doesn't change existing orders. |
 
-- **Customer's pin:** at checkout the customer moves a map pin to their door. The map starts at their current location if they allow it. The fee and distance are shown before they place the order, and the order isn't placed if the rates changed in the meantime.
+- **Customer's pin:** at checkout the customer taps **Use my current location** or picks their spot on a map. The map can also jump to their current location. The fee and distance are shown before they place the order, and the order isn't placed if the rates changed in the meantime.
 - **Server check:** the security rules recompute the distance from both pins and refuse an order whose fee or distance doesn't match the current rates. The formula lives in three places that must stay identical: `DeliveryPricing.swift` (app), `admin-portal/src/lib/delivery.ts` (portal preview) and `firebase/firestore.rules`. Each has tests or emulator checks with the same example distances.
 - **Why straight-line:** it's free and instant, and the rules can check it. Road routes would need a paid maps API or would have to be trusted from the phone. Straight-line distance is usually 20–40% shorter than the road, so set the per-km price with that in mind.
 - **The map in the portal** uses OpenStreetMap tiles through Leaflet: free, no API key, attribution shown on the map.

@@ -12,6 +12,10 @@ struct CartView: View {
     @State private var note = ""
     @State private var pinned: Coordinate?
     @State private var isPickingLocation = false
+    @State private var currentLocation = CurrentLocation()
+    @State private var isLocating = false
+    @State private var locationError: String?
+    @State private var locationDenied = false
     @State private var isPlacing = false
     @State private var errorMessage: String?
     @State private var isConfirmingClear = false
@@ -129,7 +133,7 @@ struct CartView: View {
                 Text("Deliver to")
             } footer: {
                 if pinned == nil {
-                    Text("Pin your location so we can work out the delivery fee.")
+                    Text("Your location is used to work out the delivery fee.")
                 } else if trimmedAddress.isEmpty {
                     Text("Add the street, building or unit so the courier can find you.")
                 }
@@ -166,8 +170,60 @@ struct CartView: View {
         .safeAreaInset(edge: .bottom) { placeOrderButton(total: fee.map { cart.subtotal + $0 }) }
     }
 
-    /// Map preview of the pinned spot, or a button to pin one. Either opens the picker.
-    private var locationRow: some View {
+    /// Before a spot is pinned: "Use my current location" (one tap) or "Choose on the map".
+    /// After: a map preview of the pin that opens the picker to change it.
+    @ViewBuilder private var locationRow: some View {
+        if pinned == nil {
+            Button(action: useCurrentLocation) {
+                HStack {
+                    Label("Use my current location", systemImage: "location.fill")
+                    if isLocating {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Brand.red)
+            }
+            .buttonStyle(.plain)
+            .disabled(isLocating)
+            Button { isPickingLocation = true } label: {
+                Label("Choose on the map", systemImage: "map")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Brand.red)
+            }
+            .buttonStyle(.plain)
+            if let locationError {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(locationError)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if locationDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
+                        Link("Open Settings", destination: settings)
+                            .font(.footnote.weight(.semibold))
+                    }
+                }
+            }
+        } else {
+            pinnedPreview
+        }
+    }
+
+    private func useCurrentLocation() {
+        isLocating = true
+        locationError = nil
+        Task {
+            defer { isLocating = false }
+            do {
+                pinned = try await currentLocation.coordinate()
+            } catch {
+                locationDenied = (error as? CurrentLocation.Failure) == .denied
+                locationError = error.localizedDescription
+            }
+        }
+    }
+
+    private var pinnedPreview: some View {
         Button { isPickingLocation = true } label: {
             if let pinned {
                 ZStack {
@@ -189,14 +245,10 @@ struct CartView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                         .padding(8)
                 }
-            } else {
-                Label("Pin your location on the map", systemImage: "mappin.and.ellipse")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Brand.red)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(pinned == nil ? "Pin your location on the map" : "Change delivery location")
+        .accessibilityLabel("Change delivery location")
     }
 
     private var deliveryFeeRow: some View {

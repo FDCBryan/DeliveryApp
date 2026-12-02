@@ -37,7 +37,7 @@ DeliveryApp is one iOS app with two roles: **customers** order food from many st
   - items from one store only: adding from another store asks to start a new cart
   - quantity steppers, capped at 20 per item
 - **Checkout:**
-  - a map pin for the delivery location (starts at the phone's location if allowed), plus the address and an optional note for the courier
+  - the delivery location: **Use my current location** (one tap) or **Choose on the map**, plus the address and an optional note for the courier
   - **delivery fee by distance** from the store, shown with the distance before ordering; too-far locations can't order (see [ADMIN-PORTAL.md](ADMIN-PORTAL.md#how-delivery-fees-work))
   - cash on delivery
   - subtotal, delivery fee and total
@@ -142,7 +142,7 @@ Still to do:
 - [ ] Picking the delivery address on a map (MapKit + location permission).
 
 ### Open questions (decisions needed — PLAN.md §10)
-1. **Currency:** prices still show **USD as a placeholder**. Delivery fees are now priced by distance (decided 2026-11-30).
+1. ~~Currency~~: **Philippine peso** (decided 2026-12-01). The app and portal show prices as "₱1,234.50". Delivery fees are priced by distance (decided 2026-11-30).
 2. Can anyone sign up as a courier, or must couriers be approved first?
 3. ~~Bundle ID~~: kept as `com.DeliveryApp.DeliveryApp` for now; Firebase is registered with it.
 4. ~~Real store data~~: real stores are added through the admin portal.
