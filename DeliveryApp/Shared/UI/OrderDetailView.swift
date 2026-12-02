@@ -66,7 +66,7 @@ struct OrderDetailView: View {
     private func content(_ order: Order) -> some View {
         List {
             Section("Status") {
-                StatusTimeline(status: order.status)
+                StatusTimeline(order: order)
             }
 
             Section("Items") {
@@ -138,10 +138,10 @@ struct OrderDetailView: View {
                         Button("Cancel order", role: .destructive, action: cancel)
                         Button("Keep order", role: .cancel) {}
                     } message: {
-                        Text("You can cancel until a courier accepts it.")
+                        Text(Self.cancelRule(order))
                     }
                 } footer: {
-                    Text("You can cancel until a courier accepts the order.")
+                    Text(Self.cancelRule(order))
                 }
             }
 
@@ -169,7 +169,18 @@ extension OrderDetailView {
 
     @ViewBuilder
     private func courierActionBar(_ order: Order) -> some View {
-        if let step = nextStep(for: order) {
+        if nextStep(for: order) == .pickedUp, !order.isReadyForPickup {
+            Label(order.storeStatus == .new ? StoreStatus.new.title : "The store is preparing this order",
+                  systemImage: "frying.pan.fill")
+                .font(.headline)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(.quaternary, in: Capsule())
+                .padding(.horizontal)
+                .padding(.vertical, 10)
+                .background(.bar)
+        } else if let step = nextStep(for: order) {
             Button {
                 switch step {
                 case .accepted: accept()
@@ -247,7 +258,13 @@ extension OrderDetailView {
 extension OrderDetailView {
     private func canCancel(_ order: Order) -> Bool {
         guard let user = session.user, user.id == order.customerID else { return false }
-        return order.status.canTransition(to: .cancelled, by: user.role)
+        return order.status.canTransition(to: .cancelled, by: user.role) && order.customerCanCancel
+    }
+
+    private static func cancelRule(_ order: Order) -> String {
+        order.storeStatus == nil
+            ? "You can cancel until a courier accepts the order."
+            : "You can cancel until the store starts preparing the order."
     }
 
     private func cancel() {
@@ -318,18 +335,21 @@ extension OrderDetailView {
 }
 
 struct StatusTimeline: View {
-    let status: OrderStatus
+    let order: Order
 
     var body: some View {
-        if status == .cancelled {
-            Label("This order was cancelled", systemImage: "xmark.circle")
+        if order.status == .cancelled {
+            Label(order.storeStatus == .rejected ? "The store couldn't take this order" : "This order was cancelled",
+                  systemImage: "xmark.circle")
                 .foregroundStyle(.secondary)
         } else {
-            let current = OrderStatus.progression.firstIndex(of: status) ?? 0
+            let steps = order.timeline
+            // The latest step that has happened is shown in bold.
+            let current = steps.lastIndex(where: \.isDone) ?? 0
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(OrderStatus.progression.enumerated()), id: \.element) { index, step in
-                    Label(step.title, systemImage: index <= current ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(index <= current ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    Label(step.title, systemImage: step.isDone ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(step.isDone ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                         .fontWeight(index == current ? .semibold : .regular)
                 }
             }

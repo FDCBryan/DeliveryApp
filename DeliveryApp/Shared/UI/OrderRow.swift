@@ -11,7 +11,7 @@ struct OrderRow: View {
             HStack {
                 Text(order.storeName).font(.headline)
                 Spacer()
-                StatusBadge(status: order.status)
+                StatusBadge(order: order)
             }
             Text(detail)
                 .font(.subheadline)

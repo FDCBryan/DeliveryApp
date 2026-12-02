@@ -296,8 +296,13 @@ private struct StoreMeta: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Label(store.deliveryTimeText, systemImage: "clock")
-            Label(session.deliveryFeeText(for: store), systemImage: "bicycle")
+            if let closed = store.closedText(at: .now) {
+                Label(closed, systemImage: "moon.zzz.fill")
+                    .foregroundStyle(Brand.red)
+            } else {
+                Label(store.deliveryTimeText, systemImage: "clock")
+                Label(session.deliveryFeeText(for: store), systemImage: "bicycle")
+            }
         }
         .font(.caption)
         .foregroundStyle(.secondary)

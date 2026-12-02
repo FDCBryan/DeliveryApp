@@ -57,7 +57,7 @@ final class InMemoryOrderRepository: OrderRepository {
 
     func availableOrders() -> AsyncThrowingStream<[Order], Error> {
         stream { repo in
-            repo.orders.values.filter { $0.status == .placed }.sorted { $0.createdAt < $1.createdAt }
+            repo.orders.values.filter(\.isOfferedToCouriers).sorted { $0.createdAt < $1.createdAt }
         }
     }
 

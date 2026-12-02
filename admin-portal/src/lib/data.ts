@@ -8,6 +8,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   setDoc,
@@ -18,7 +19,7 @@ import {
 } from 'firebase/firestore';
 import { firebase } from './firebase';
 import { STANDARD_SETTINGS, type DeliverySettings } from './delivery';
-import type { MenuItem, Order, OrderStatus, Store } from './types';
+import type { MenuItem, Order, OrderStatus, Store, StoreStatus, UserProfile } from './types';
 
 // Collection names match the app's FirestorePath.
 const STORES = 'stores';
@@ -35,6 +36,38 @@ const db = () => firebase().db;
 // ── Admins ───────────────────────────────────────────────────────────────
 export async function isAdmin(uid: string): Promise<boolean> {
   return (await getDoc(doc(db(), ADMINS, uid))).exists();
+}
+
+// ── Profiles and store owners ────────────────────────────────────────────
+export async function getProfile(uid: string): Promise<UserProfile | null> {
+  const snapshot = await getDoc(doc(db(), USERS, uid));
+  return snapshot.exists() ? { ...(snapshot.data() as UserProfile), id: uid } : null;
+}
+
+/** Store owners sign up here; an admin then links them to their store. */
+export async function createOwnerProfile(uid: string, name: string, phone: string): Promise<void> {
+  const profile: UserProfile = { id: uid, role: 'storeOwner', name: name.trim(), phone: phone.trim() };
+  await setDoc(doc(db(), USERS, uid), profile);
+}
+
+/** Every store-owner account (admins only), for linking owners to stores. */
+export async function listOwnerAccounts(): Promise<UserProfile[]> {
+  const snapshot = await getDocs(query(collection(db(), USERS), where('role', '==', 'storeOwner')));
+  return snapshot.docs
+    .map((d) => ({ ...(d.data() as UserProfile), id: d.id }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function storesOwnedBy(uid: string): Promise<Store[]> {
+  const snapshot = await getDocs(query(collection(db(), STORES), where('ownerIDs', 'array-contains', uid)));
+  return snapshot.docs
+    .map((d) => ({ ...(d.data() as Store), id: d.id }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Admins only. */
+export async function setStoreOwners(storeID: string, ownerIDs: string[]): Promise<void> {
+  await updateDoc(doc(db(), STORES, storeID), { ownerIDs });
 }
 
 // ── Stores ───────────────────────────────────────────────────────────────
@@ -123,6 +156,27 @@ function toOrder(id: string, data: DocumentData): Order {
     createdAt: (data.createdAt as Timestamp).toDate(),
     updatedAt: (data.updatedAt as Timestamp).toDate(),
   };
+}
+
+/** A store's latest orders, live. Returns the function that stops listening. */
+export function watchStoreOrders(
+  storeID: string,
+  onChange: (orders: Order[]) => void,
+  onError: (error: Error) => void,
+  count = 50,
+): () => void {
+  const q = query(collection(db(), ORDERS), where('storeID', '==', storeID), orderBy('createdAt', 'desc'), limit(count));
+  return onSnapshot(q, (snapshot) => onChange(snapshot.docs.map((d) => toOrder(d.id, d.data()))), onError);
+}
+
+/** The store confirms (preparing) or finishes (ready) an order. */
+export async function setStoreStatus(orderID: string, storeStatus: Exclude<StoreStatus, 'rejected'>): Promise<void> {
+  await updateDoc(doc(db(), ORDERS, orderID), { storeStatus, updatedAt: Timestamp.now() });
+}
+
+/** The store declines a new order, which cancels it. */
+export async function rejectOrder(orderID: string): Promise<void> {
+  await updateDoc(doc(db(), ORDERS, orderID), { status: 'cancelled', storeStatus: 'rejected', updatedAt: Timestamp.now() });
 }
 
 /** Orders created since `since`, newest first (single-field index, no setup needed). */

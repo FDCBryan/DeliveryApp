@@ -46,6 +46,7 @@ export default function StoresPage() {
                 <th>Cuisine</th>
                 <th>Location</th>
                 <th className="num">Time</th>
+                <th>Owners</th>
                 <th>Open</th>
                 <th>Featured</th>
                 <th />
@@ -62,6 +63,7 @@ export default function StoresPage() {
                   <td>{store.cuisine}</td>
                   <td>{store.address?.latitude != null ? 'Pinned' : <span className="error-text">Not set</span>}</td>
                   <td className="num">{store.deliveryMinutes} min</td>
+                  <td>{store.ownerIDs?.length ? <Link to={`/stores/${store.id}/orders`}>{store.ownerIDs.length} · orders</Link> : <span className="muted">None</span>}</td>
                   <td>
                     <label className="check">
                       <input type="checkbox" checked={store.isOpen} onChange={() => toggle(store, 'isOpen')} />

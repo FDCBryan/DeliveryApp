@@ -59,6 +59,11 @@ final class FirebaseAuthRepository: AuthRepository {
 
     private func loadProfile(uid: String) async throws -> AppUser {
         let snapshot = try await users.document(uid).getDocument()
+        // Store owners sign up in the web portal; their accounts aren't for this app.
+        if snapshot.get("role") as? String == FirestorePath.storeOwnerRole {
+            try? auth.signOut()
+            throw AuthError.storeAccount
+        }
         guard let user = try FirestoreCoding.decode(AppUser.self, from: snapshot) else {
             throw AuthError.profileMissing
         }

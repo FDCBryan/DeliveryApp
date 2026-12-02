@@ -2,17 +2,33 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
-import NotAdminPage from './pages/NotAdminPage';
+import PendingPage from './pages/PendingPage';
 import DashboardPage from './pages/DashboardPage';
 import StoresPage from './pages/StoresPage';
 import StoreEditPage from './pages/StoreEditPage';
+import StoreOrdersPage from './pages/StoreOrdersPage';
 import DeliverySettingsPage from './pages/DeliverySettingsPage';
 
 function Gate() {
-  const { user, admin, loading } = useAuth();
+  const { user, role, ownedStores, loading } = useAuth();
   if (loading) return <div className="center muted">Loading…</div>;
   if (!user) return <LoginPage />;
-  if (!admin) return <NotAdminPage />;
+  if (role === 'pending') return <PendingPage />;
+
+  if (role === 'owner') {
+    // Store owners land on their (first) store's live orders.
+    return (
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<Navigate to={`/stores/${ownedStores[0].id}/orders`} replace />} />
+          <Route path="stores/:storeID/orders" element={<StoreOrdersPage />} />
+          <Route path="stores/:storeID" element={<StoreEditPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    );
+  }
+
   return (
     <Routes>
       <Route element={<Layout />}>
@@ -20,6 +36,7 @@ function Gate() {
         <Route path="stores" element={<StoresPage />} />
         <Route path="stores/new" element={<StoreEditPage />} />
         <Route path="stores/:storeID" element={<StoreEditPage />} />
+        <Route path="stores/:storeID/orders" element={<StoreOrdersPage />} />
         <Route path="delivery" element={<DeliverySettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -8,8 +8,9 @@ Last updated: 2026-12-02
 | M2 — Customer flow: browse → cart → checkout → track → cancel | ✅ Done |
 | M3 — Courier flow: available → accept → picked up → delivered | ✅ Done |
 | M4 — Firebase backend, admin portal, distance-based fees, pesos | ✅ Done and live |
+| Roadmap Phase 1 — Stores take part in orders | 🚧 Built, not deployed |
 | M5 — Polish and TestFlight | ⏳ Next |
-| Later — store owners, notifications, payments, … | ⏳ Not started |
+| Later — notifications, payments, … | ⏳ Not started |
 
 ## What's live
 
@@ -45,17 +46,25 @@ Checked end to end on the live project: a customer placed an order; on a second 
 - **Active and History tabs:** the current delivery, a "Delivery complete" screen, and totals for past deliveries.
 
 ### Admin portal
-Dashboard, stores (create, edit, open/close, feature, delete), map pins for stores, logos, menus and delivery rates. See [ADMIN-PORTAL.md](ADMIN-PORTAL.md).
+Dashboard, stores (create, edit, open/close, feature, delete), map pins for stores, logos, menus, opening hours and delivery rates. See [ADMIN-PORTAL.md](ADMIN-PORTAL.md).
+
+### Stores (Phase 1, not deployed yet)
+- **Store owners:** sign up in the portal; an admin links them to their store. They then run its orders, details, hours, logo and menu.
+- **Store steps:** at a store with owners, orders go **New → Preparing → Ready for pickup**. Couriers see an order only after the store confirms it, and can't pick it up until it's ready. The store can decline a new order. The app's order timeline shows these steps.
+- **Opening hours:** per day, up to two ranges. The app shows "Closed · Opens at 10:00" and refuses checkout outside them; so do the rules.
+- **Checked end to end** in the emulator: owner sign-up, linking, hours, confirm, a courier refused before confirming and before ready, then pickup; the app shows the timeline.
+- **To go live:** deploy the rules and indexes, and the portal, together. App builds from before this change still work, but don't show the store's steps.
 
 ### Tests
-- **App:** 96 unit tests (Swift Testing), all passing. Parameterized tests count once. They cover:
+- **App:** 114 unit tests (Swift Testing), all passing. Parameterized tests count once. They cover:
   - order rules, including two couriers racing to accept
   - in-memory live updates
   - cart and checkout
   - delivery pricing and peso formatting
+  - the store's steps and opening hours
   - one full customer → courier → customer run
-- **Portal:** 19 tests, covering money, delivery pricing (the same example distances as the app), logo sizing, dashboard sums and the store form.
-- **Rules:** checked by hand against the emulator. The checks included admin-only writes, a fee that doesn't match the distance, a faked distance, an address that's too far, and a store opened without a pin. No automated rules tests yet.
+- **Portal:** 26 tests, covering money, delivery pricing (the same example distances as the app), logo sizing, dashboard sums, the store form, opening hours and the store's order queues.
+- **Rules:** 60 automated tests in `firebase/rules-tests` against the emulator: admin-only writes, fees and distances, the order lifecycle, the store's steps, opening hours, and what owners can and can't change.
 
 ## Next — M5 polish and release
 
@@ -72,7 +81,7 @@ Dashboard, stores (create, edit, open/close, feature, delete), map pins for stor
 
 The full plan, with the order and how to build each feature, is in [ROADMAP.md](ROADMAP.md).
 
-- **Store owners:** sign up with admin approval, manage their own store and menu, and accept orders. This adds the statuses `preparing` and `readyForPickup`. `StoreDraft` already holds the rules for a new store.
+- **Store owners creating stores:** owners run an existing store today; letting them create one (with admin approval) would use `StoreDraft`.
 - **Server-side checks:** a Cloud Function to recompute item prices. It needs the paid Blaze plan; see [FIREBASE.md](FIREBASE.md#known-gaps).
 - **Customer experience:** push notifications, live courier location, online payment, ratings.
 - **Couriers:** approval before they can take orders. Today anyone can sign up as a courier.
@@ -90,6 +99,8 @@ The full plan, with the order and how to build each feature, is in [ROADMAP.md](
 | Delivery location | Map pin or current location, plus typed street/unit | 2026-11-30 |
 | Currency | Philippine peso, formatted `₱1,234.50` | 2026-12-01 |
 | Couriers | Open sign-up for now | v1 assumption |
+| Store owners | Run their store in the web portal; admins link them | 2026-12-02 |
+| Store's steps | Separate `storeStatus` (new → preparing → ready); couriers see orders after the store confirms | 2026-12-02 |
 
 ## Known limitations
 

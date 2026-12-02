@@ -135,6 +135,12 @@ private struct StoreInfoHeader: View {
             Text(store.tagline)
                 .foregroundStyle(.secondary)
 
+            if let closed = store.closedText(at: .now) {
+                Label("\(closed). You can browse the menu, but orders open with the store.", systemImage: "moon.zzz.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Brand.red)
+            }
+
             HStack(spacing: 0) {
                 info(store.deliveryTimeText, caption: "Delivery", symbol: "clock")
                 Divider().frame(height: 32)

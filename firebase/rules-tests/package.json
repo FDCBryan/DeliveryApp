@@ -1,0 +1,14 @@
+{
+  "name": "deliveryapp-rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-deliveryapp 'vitest run'",
+    "test:running": "vitest run"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.4.0",
+    "vitest": "^5.1.2"
+  }
+}

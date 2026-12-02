@@ -19,6 +19,25 @@ nonisolated struct Store: Identifiable, Codable, Hashable, Sendable {
     var tagline: String = ""
     /// Shown in the "Popular near you" row.
     var isFeatured: Bool = false
+    /// Accounts that run this store in the web portal; set by admins. A store with owners
+    /// confirms each order and marks it ready (`Order.storeStatus`); one without skips that.
+    var ownerIDs: [String]? = nil
+    /// Opening hours; nil means open whenever `isOpen` is on.
+    var hours: WeeklyHours? = nil
+
+    var hasOwners: Bool { !(ownerIDs ?? []).isEmpty }
+
+    /// Taking orders right now: switched on in the portal and, if it has hours, within them.
+    func isOpen(at date: Date) -> Bool {
+        isOpen && (hours?.isOpen(at: date) ?? true)
+    }
+
+    /// "Closed" with when it next opens, e.g. "Closed · Opens at 10:00", or nil while open.
+    func closedText(at date: Date) -> String? {
+        guard !isOpen(at: date) else { return nil }
+        guard isOpen, let opening = hours?.nextOpeningText(after: date) else { return "Closed" }
+        return "Closed · \(opening)"
+    }
 
     /// Up to two initials from the store name, e.g. "Burger Barn" → "BB".
     /// Shown as the logo placeholder when there's no logo image.

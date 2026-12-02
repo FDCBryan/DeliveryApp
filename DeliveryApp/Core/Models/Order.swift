@@ -21,6 +21,26 @@ nonisolated struct OrderItem: Codable, Hashable, Sendable {
     }
 }
 
+/// The kitchen's side of an order, at stores that have owners (`Store.hasOwners`).
+/// new → preparing → ready, or new → rejected (which also cancels the order).
+/// Orders at stores without owners have no store status and skip these steps.
+/// firestore.rules (`storeMoving`, `storeRejecting`) enforces the same table.
+nonisolated enum StoreStatus: String, Codable, CaseIterable, Sendable {
+    case new
+    case preparing
+    case ready
+    case rejected
+
+    var title: String {
+        switch self {
+        case .new: "Waiting for the store"
+        case .preparing: "Preparing"
+        case .ready: "Ready for pickup"
+        case .rejected: "Declined by the store"
+        }
+    }
+}
+
 nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let customerID: String
@@ -41,17 +61,51 @@ nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
     var distanceKm: Double? = nil
     let deliveryAddress: Address
     var status: OrderStatus
+    /// nil at stores without owners; see `StoreStatus`.
+    var storeStatus: StoreStatus? = nil
     let createdAt: Date
     var updatedAt: Date
 
     var itemCount: Int { items.reduce(0) { $0 + $1.quantity } }
+
+    /// Couriers see and can accept it: still placed, unassigned, and confirmed by the store if it has owners.
+    var isOfferedToCouriers: Bool {
+        status == .placed && courierID == nil && storeStatus != .new && storeStatus != .rejected
+    }
+
+    /// The courier may pick it up: the store has no owners, or has marked it ready.
+    var isReadyForPickup: Bool { storeStatus == nil || storeStatus == .ready }
+
+    /// The customer may still cancel: placed, and the store hasn't started on it.
+    var customerCanCancel: Bool {
+        status == .placed && (storeStatus == nil || storeStatus == .new)
+    }
+
+    /// The steps shown in the order's status timeline, each ticked once it has happened.
+    /// Stores with owners add "Preparing" and "Ready for pickup"; a courier may be assigned
+    /// before or after the food is ready, so each step is ticked on its own.
+    var timeline: [(title: String, isDone: Bool)] {
+        let pickedUp = status == .pickedUp || status == .delivered
+        var steps: [(String, Bool)] = [(OrderStatus.placed.title, true)]
+        if let storeStatus {
+            steps.append((StoreStatus.preparing.title, storeStatus == .preparing || storeStatus == .ready || pickedUp))
+        }
+        steps.append((OrderStatus.accepted.title, courierID != nil))
+        if storeStatus != nil {
+            steps.append((StoreStatus.ready.title, storeStatus == .ready || pickedUp))
+        }
+        steps.append((OrderStatus.pickedUp.title, pickedUp))
+        steps.append((OrderStatus.delivered.title, status == .delivered))
+        return steps
+    }
 
     /// The order after `courier` claims it. Checks the same rules the backend enforces;
     /// whether the courier already has a delivery is checked by the repository.
     func accepted(by courier: AppUser, at now: Date) throws(OrderError) -> Order {
         guard courier.role == .courier else { throw .notAllowed }
         guard courierID == nil else { throw .alreadyTaken }
-        guard status == .placed else { throw .noLongerAvailable }
+        guard status == .placed, storeStatus != .rejected else { throw .noLongerAvailable }
+        guard storeStatus != .new else { throw .waitingForStore }
         var order = self
         order.courierID = courier.id
         order.courierName = courier.name
@@ -71,6 +125,8 @@ nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
         guard next != .accepted, status.canTransition(to: next, by: user.role) else {
             throw .invalidTransition(from: status, to: next)
         }
+        if next == .pickedUp, !isReadyForPickup { throw .notReadyForPickup }
+        if next == .cancelled, !customerCanCancel { throw .storeAlreadyPreparing }
         var order = self
         order.status = next
         order.updatedAt = now
@@ -99,7 +155,7 @@ nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
         now: Date
     ) throws(OrderError) -> Order {
         guard customer.role == .customer else { throw .notAllowed }
-        guard store.isOpen else { throw .storeClosed }
+        guard store.isOpen(at: now) else { throw .storeClosed }
         guard !items.isEmpty, items.allSatisfy({ $0.quantity > 0 }) else { throw .emptyOrder }
         guard !deliveryAddress.line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw .missingAddress
@@ -123,6 +179,7 @@ nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
             distanceKm: quote.distanceKm,
             deliveryAddress: deliveryAddress,
             status: .placed,
+            storeStatus: store.hasOwners ? .new : nil,
             createdAt: now,
             updatedAt: now
         )
@@ -138,6 +195,9 @@ nonisolated enum OrderError: Error, Equatable, LocalizedError {
     case alreadyTaken
     case noLongerAvailable
     case courierBusy
+    case waitingForStore
+    case notReadyForPickup
+    case storeAlreadyPreparing
     case invalidTransition(from: OrderStatus, to: OrderStatus)
 
     var errorDescription: String? {
@@ -150,6 +210,9 @@ nonisolated enum OrderError: Error, Equatable, LocalizedError {
         case .alreadyTaken: "Another courier already took this order."
         case .noLongerAvailable: "This order is no longer available."
         case .courierBusy: "Finish your current delivery first."
+        case .waitingForStore: "The store hasn't confirmed this order yet."
+        case .notReadyForPickup: "The store hasn't marked this order ready yet."
+        case .storeAlreadyPreparing: "The store has started preparing this order, so it can't be cancelled."
         case let .invalidTransition(from, to): "An order can't go from \(from.title) to \(to.title)."
         }
     }

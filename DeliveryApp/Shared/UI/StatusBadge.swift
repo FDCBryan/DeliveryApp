@@ -1,10 +1,21 @@
 import SwiftUI
 
 struct StatusBadge: View {
-    let status: OrderStatus
+    let order: Order
+
+    private var status: OrderStatus { order.status }
+
+    /// While the order waits for a courier, the store's progress says more than "Placed".
+    private var title: String {
+        if status == .placed, let storeStatus = order.storeStatus, storeStatus != .rejected {
+            return storeStatus.title
+        }
+        if status == .cancelled, order.storeStatus == .rejected { return StoreStatus.rejected.title }
+        return status.title
+    }
 
     var body: some View {
-        Text(status.title)
+        Text(title)
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
