@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-02 (main at `8026ab1`)
+Last updated: 2026-12-02
 
 | Milestone | Status |
 |---|---|
