@@ -39,6 +39,7 @@ The portal has its own tests: `cd admin-portal && npm test`.
 | Doc | Read it for |
 |---|---|
 | [STATUS.md](docs/STATUS.md) | What works, what's live, and what's next |
+| [ROADMAP.md](docs/ROADMAP.md) | The missing features, in the order to build them, and how |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it's built: models, order rules, Firestore layout, security rules, delivery pricing |
 | [FIREBASE.md](docs/FIREBASE.md) | Running the emulator, deploying, adding admins, known security gaps |
 | [ADMIN-PORTAL.md](docs/ADMIN-PORTAL.md) | Using, running and publishing the admin portal |

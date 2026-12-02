@@ -70,6 +70,8 @@ Dashboard, stores (create, edit, open/close, feature, delete), map pins for stor
 
 ## Later
 
+The full plan, with the order and how to build each feature, is in [ROADMAP.md](ROADMAP.md).
+
 - **Store owners:** sign up with admin approval, manage their own store and menu, and accept orders. This adds the statuses `preparing` and `readyForPickup`. `StoreDraft` already holds the rules for a new store.
 - **Server-side checks:** a Cloud Function to recompute item prices. It needs the paid Blaze plan; see [FIREBASE.md](FIREBASE.md#known-gaps).
 - **Customer experience:** push notifications, live courier location, online payment, ratings.
