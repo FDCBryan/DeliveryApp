@@ -207,7 +207,7 @@ Building M1–M3 on mock data first means the screens and the state machine are 
 
 ## 10. Open questions for you
 
-1. **Currency and region:** which currency? Delivery fees: decided 2026-11-30, priced by straight-line distance (base + per km, one rate set for all stores, edited in the admin portal).
+1. **Currency and region:** Philippine peso, decided 2026-12-01. Delivery fees: decided 2026-11-30, priced by straight-line distance (base + per km, one rate set for all stores, edited in the admin portal).
 2. **Courier sign-up:** can anyone pick "Courier" at sign-up, or must couriers be approved first? (The plan assumes open sign-up for v1.)
 3. **Bundle ID:** the current one is the template default `com.DeliveryApp.DeliveryApp`. What should it be? Firebase registers the app by bundle ID, so this must be settled before M4.
 4. **Store data:** do you have real stores and menus to seed, or should I invent sample data?

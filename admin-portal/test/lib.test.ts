@@ -17,6 +17,8 @@ describe('money (minor units, like the app)', () => {
   it('round-trips through the edit field', () => {
     expect(parseMoney(moneyInput(899))).toBe(899);
     expect(formatMoney(1299)).toContain('12.99');
+    expect(formatMoney(4900)).toBe('₱49.00');
+    expect(formatMoney(123450)).toBe('₱1,234.50');
   });
 });
 

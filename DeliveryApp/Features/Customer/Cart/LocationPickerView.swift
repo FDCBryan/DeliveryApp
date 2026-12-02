@@ -77,6 +77,17 @@ struct LocationPickerView: View {
 
     private var confirmBar: some View {
         VStack(spacing: 8) {
+            Button {
+                if locationManager.authorizationStatus == .notDetermined {
+                    locationManager.requestWhenInUseAuthorization()
+                }
+                withAnimation { position = .userLocation(fallback: position) }
+            } label: {
+                Label("Use my current location", systemImage: "location.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Brand.red)
+            }
+            .buttonStyle(.plain)
             Text("Move the map so the pin is on your door")
                 .font(.footnote)
                 .foregroundStyle(.secondary)

@@ -54,5 +54,8 @@ struct OrderTests {
 
     @Test func formatsMoneyFromMinorUnits() {
         #expect(Money.format(1299, currencyCode: "USD").contains("12.99"))
+        // Philippine peso by default, formatted the Philippine way whatever the phone's region.
+        #expect(Money.format(4900) == "₱49.00")
+        #expect(Money.format(123_450) == "₱1,234.50")
     }
 }

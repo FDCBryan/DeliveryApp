@@ -1,8 +1,11 @@
-/** Placeholder until the currency is decided; keep in sync with the app's AppConfig.currencyCode. */
-export const CURRENCY = 'USD';
+/** Philippine peso; keep in step with the app's AppConfig.currencyCode. */
+export const CURRENCY = 'PHP';
 
+const formatter = new Intl.NumberFormat('en-PH', { style: 'currency', currency: CURRENCY });
+
+/** 4900 → "₱49.00", the same as the app shows, whatever the browser's language. */
 export function formatMoney(minorUnits: number): string {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency: CURRENCY }).format(minorUnits / 100);
+  return formatter.format(minorUnits / 100);
 }
 
 /** "12.99" → 1299, "5" → 500. Returns null for anything that isn't a non-negative amount with ≤ 2 decimals. */
