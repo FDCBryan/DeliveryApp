@@ -65,6 +65,9 @@ struct AppUser {                 // users/{uid}  (+ activeOrderID while a courie
     let role: UserRole
     var name: String
     var phone: String
+    var favoriteStoreIDs: [String]? // customers
+    var isApproved: Bool?        // couriers; set only by admins
+    var isOnline: Bool?          // couriers; true only while approved
 }
 
 struct Address {                 // latitude/longitude are set once the place is pinned on a map
@@ -134,8 +137,19 @@ struct Order {                   // orders/{orderID}
     var status: OrderStatus
     var storeStatus: StoreStatus? // new → preparing → ready, or rejected; nil at stores without owners
     var storeNote: String?       // the customer's note for the store, ≤ 300 characters
+    var fulfillment: Fulfillment? // nil = delivery; .pickup = the customer collects it (no fee, no courier)
+    var scheduledFor: Date?      // a half-hour slot within the store's hours; nil = as soon as possible
     let createdAt: Date
     var updatedAt: Date
+}
+
+struct Review {                  // reviews/{orderID}, written once by the order's customer
+    let id, orderID, storeID, storeName, customerID, customerName: String
+    var courierID, courierName: String?
+    let storeStars: Int          // 1–5
+    var courierStars: Int?       // 1–5; nil for pickup
+    var comment: String?         // ≤ 500 characters
+    let createdAt: Date
 }
 
 struct DeliverySettings {        // config/delivery
@@ -184,6 +198,7 @@ config/delivery                  DeliverySettings
 orders/{orderID}                 Order
 orders/{orderID}/tracking/courier         CourierPosition { latitude, longitude, updatedAt }
 orders/{orderID}/messages/{messageID}     ChatMessage { id, senderID, senderName, text, sentAt }
+reviews/{orderID}                Review
 ```
 
 | Screen | Query |
@@ -193,12 +208,15 @@ orders/{orderID}/messages/{messageID}     ChatMessage { id, senderID, senderName
 | Order tracking | live listener on `orders/{id}` |
 | Courier on the map | live listener on `orders/{id}/tracking/courier` |
 | Order chat | `orders/{id}/messages` by `sentAt` (live) |
-| Courier — Available | `orders` where `status == "placed"`, oldest first (live) |
+| Courier — Available | `orders` where `status == "placed"`, oldest first (live), only while online |
+| Rating on an order | `reviews/{orderID}` |
+| Portal — reviews | `reviews` by `createdAt` (admins), or where `storeID == id` (owners), newest first |
+| Portal — couriers | `users` where `role == "courier"` |
 | Courier — Active and History | `orders` where `courierID == uid`, by `updatedAt` (live) |
 | Portal — a store's orders | `orders` where `storeID == id`, newest first (live) |
 | Portal — owner's stores | `stores` where `ownerIDs` array-contains uid |
 
-The four combined filter-and-sort queries have composite indexes in `firebase/firestore.indexes.json`. The Available list also drops orders still waiting for their store; that filter runs in the app, so it needs no extra index.
+The four combined filter-and-sort queries have composite indexes in `firebase/firestore.indexes.json`. The Available list also drops orders still waiting for their store, pickup orders, and scheduled orders more than 30 minutes before their slot; those filters run in the app, so they need no extra index, and the accept rule enforces the same conditions.
 
 ## Security rules
 
@@ -206,15 +224,16 @@ The four combined filter-and-sort queries have composite indexes in `firebase/fi
 
 | Collection | Read | Write |
 |---|---|---|
-| `users/{uid}` | the user, or an admin | create once with role `customer`, `courier` or `storeOwner`; the role can't change later |
+| `users/{uid}` | the user, or an admin | create once with role `customer`, `courier` or `storeOwner`; the role can't change later. Only admins set a courier's `isApproved` (and may set `isOnline` to false); a courier may set `isOnline` to true only once approved |
 | `admins/{uid}` | the user themselves | nobody (added in the Firebase console) |
 | `stores`, `menu`, `storeLogos` | anyone signed in | admins, with field checks; an open store must have a pin; logos must be JPEG/PNG ≤ 200 KB. A store's owners may edit its details, hours, open switch, logo and menu, but not `ownerIDs` or `isFeatured` |
 | `config/delivery` | anyone signed in | admins only, with valid ranges |
-| `orders/{id}` | its customer, its courier, any courier while it's `placed`, its store's owners, admins | see below |
+| `orders/{id}` | its customer, its courier, any approved and online courier while it's `placed`, its store's owners, admins | see below |
+| `reviews/{orderID}` | its customer, its courier, the store's owners, admins | created once by the order's customer after it's delivered; never changed |
 
 **Orders:**
-- **Create:** by a customer, for a store that is open now (switch on and within its hours). The fee and distance must match the store and customer pins at the current rates, and the total must equal subtotal + fee. `storeStatus` must be `new` if the store has owners, and absent otherwise.
-- **Update:** only the moves in the lifecycle above, by the right person, changing only `status`, `updatedAt` and, on accept, the courier fields. Store owners change only `storeStatus` and `updatedAt` (and `status`, when declining).
+- **Create:** by a customer, for a store that is open now (switch on and within its hours), or for a slot 25 minutes to 49 hours ahead within its hours. Pickup needs a store with owners, a zero fee and zero distance. The fee and distance must match the store and customer pins at the current rates, and the total must equal subtotal + fee. `storeStatus` must be `new` if the store has owners, and absent otherwise.
+- **Update:** only the moves in the lifecycle above, by the right person, changing only `status`, `updatedAt` and, on accept, the courier fields. Store owners change only `storeStatus` and `updatedAt` (and `status`, when declining, or to `delivered` when a ready pickup order is collected). Only approved, online couriers accept, never a pickup order, and a scheduled order only from 30 minutes before its slot.
 - **Tracking and chat:** only the order's customer and assigned courier read `tracking` and `messages`. Only the assigned courier writes the position, and anyone writes a message only as themselves, both only while the order is `accepted` or `pickedUp`. Times must be within 5 minutes of the server's clock. Messages are 1–500 characters and are never edited or deleted.
 - **Tests:** `firebase/rules-tests` covers every rule above; see [FIREBASE.md](FIREBASE.md#rules-tests).
 

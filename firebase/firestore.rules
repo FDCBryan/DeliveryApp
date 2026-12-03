@@ -23,6 +23,20 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
 
+    // Client clocks drift, so a time must be within five minutes of the server's.
+    function aboutNow(t) {
+      return t is timestamp && t > request.time - duration.value(5, 'm') && t < request.time + duration.value(5, 'm');
+    }
+
+    // ── Couriers (roadmap Phase 4) ───────────────────────────────────────
+    // An admin approves each courier (users/{uid}.isApproved). Only approved couriers who have
+    // switched online (isOnline) see waiting orders and accept them.
+    function isOnlineCourier() {
+      return hasRole('courier')
+        && get(myProfilePath()).data.get('isApproved', false) == true
+        && get(myProfilePath()).data.get('isOnline', false) == true;
+    }
+
     // Admins are listed in admins/{uid}. Nobody can write that collection from the
     // app or the web portal; an admin is added by hand in the Firebase console.
     function isAdmin() {
@@ -124,13 +138,23 @@ service cloud.firestore {
         && request.resource.data.phone is string && request.resource.data.phone.size() > 0;
 
       // Role is fixed at sign-up. Couriers write their own activeOrderID while
-      // accepting and finishing a delivery (same transaction as the order). Customers
-      // keep their hearted stores in favoriteStoreIDs (AppUser.maxFavorites).
-      allow update: if signedIn() && request.auth.uid == userId
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.id == resource.data.id
-        && (request.resource.data.get('favoriteStoreIDs', null) == null
-          || (request.resource.data.favoriteStoreIDs is list && request.resource.data.favoriteStoreIDs.size() <= 50));
+      // accepting and finishing a delivery (same transaction as the order), and go online
+      // once approved. Customers keep their hearted stores in favoriteStoreIDs
+      // (AppUser.maxFavorites). Nobody approves themselves.
+      allow update: if signedIn() && ((
+          request.auth.uid == userId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.get('isApproved', null) == resource.data.get('isApproved', null)
+          && (request.resource.data.get('isOnline', false) == false
+            || (resource.data.role == 'courier' && resource.data.get('isApproved', false) == true))
+          && (request.resource.data.get('favoriteStoreIDs', null) == null
+            || (request.resource.data.favoriteStoreIDs is list && request.resource.data.favoriteStoreIDs.size() <= 50)))
+        // Admins approve couriers in the web portal; taking approval away also takes them offline.
+        || (isAdmin() && resource.data.role == 'courier'
+          && changedOnly(['isApproved', 'isOnline'])
+          && request.resource.data.isApproved is bool
+          && (request.resource.data.isApproved == true || request.resource.data.get('isOnline', false) == false)));
 
       allow delete: if false;
     }
@@ -209,11 +233,30 @@ service cloud.firestore {
         return data.get('storeStatus', null);
       }
 
+      // Pickup orders have no courier; the store marks them collected.
+      function isPickup(data) {
+        return data.get('fulfillment', null) == 'pickup';
+      }
+
+      // A slot within the next two days when the store is switched on and within its hours
+      // (OrderSchedule.isValidSlot; 30 minutes' notice, less a little for slow checkouts).
+      function scheduledOK(store, t) {
+        return t is timestamp
+          && t > request.time + duration.value(25, 'm')
+          && t < request.time + duration.value(49, 'h')
+          && store.isOpen == true
+          && (store.get('hours', null) == null || openInHours(store.hours, t + duration.value(8, 'h')));
+      }
+
       // placed → accepted, by any courier, claiming it for themselves, once the store
       // (if it has owners) has confirmed it.
       function accepting() {
-        return hasRole('courier')
+        return isOnlineCourier()
           && resource.data.status == 'placed' && unassigned(resource.data)
+          && !isPickup(resource.data)
+          // Scheduled orders open to couriers 30 minutes before their slot (Order.courierLeadTime).
+          && (resource.data.get('scheduledFor', null) == null
+            || resource.data.scheduledFor <= request.time + duration.value(30, 'm'))
           && storeStatus(resource.data) in [null, 'preparing', 'ready']
           && request.resource.data.status == 'accepted'
           && request.resource.data.courierID == request.auth.uid
@@ -250,6 +293,16 @@ service cloud.firestore {
           && changedOnly(['storeStatus', 'updatedAt']);
       }
 
+      // Pickup: ready → collected (status delivered), by the store when the customer collects it.
+      function storeCollecting() {
+        return ownsStore(resource.data.storeID)
+          && isPickup(resource.data)
+          && resource.data.status == 'placed'
+          && storeStatus(resource.data) == 'ready'
+          && request.resource.data.status == 'delivered'
+          && changedOnly(['status', 'updatedAt']);
+      }
+
       function storeRejecting() {
         return ownsStore(resource.data.storeID)
           && resource.data.status == 'placed'
@@ -265,7 +318,7 @@ service cloud.firestore {
         isAdmin()
         || resource.data.customerID == request.auth.uid
         || resource.data.get('courierID', null) == request.auth.uid
-        || (hasRole('courier') && resource.data.status == 'placed')
+        || (isOnlineCourier() && resource.data.status == 'placed')
         || ownsStore(resource.data.storeID));
 
       // NOTE: rules can't add up the item lines, so the subtotal itself (including option
@@ -280,11 +333,19 @@ service cloud.firestore {
         && (request.resource.data.get('storeNote', null) == null
           || (request.resource.data.storeNote is string && request.resource.data.storeNote.size() <= 300))
         && exists(storePath())
-        && openNow(get(storePath()).data)
+        // As soon as possible while the store is open, or a valid slot for later.
+        && (request.resource.data.get('scheduledFor', null) == null
+          ? openNow(get(storePath()).data)
+          : scheduledOK(get(storePath()).data, request.resource.data.scheduledFor))
         // A store with owners confirms each order first; others skip that step.
         && storeStatus(request.resource.data)
           == (get(storePath()).data.get('ownerIDs', []).size() > 0 ? 'new' : null)
-        && feeMatchesDistance(request.resource.data, get(storePath()).data)
+        && request.resource.data.get('fulfillment', null) in [null, 'delivery', 'pickup']
+        // Pickup: only at stores with owners, with no fee. Delivery: fee priced by distance.
+        && (isPickup(request.resource.data)
+          ? (get(storePath()).data.get('ownerIDs', []).size() > 0
+            && request.resource.data.deliveryFee == 0 && request.resource.data.get('distanceKm', 0) == 0)
+          : feeMatchesDistance(request.resource.data, get(storePath()).data))
         && request.resource.data.total == request.resource.data.subtotal + request.resource.data.deliveryFee;
 
       allow update: if signedIn() && (
@@ -294,6 +355,7 @@ service cloud.firestore {
         || cancelling()
         || storeMoving('new', 'preparing')
         || storeMoving('preparing', 'ready')
+        || storeCollecting()
         || storeRejecting());
 
       allow delete: if false;
@@ -312,11 +374,6 @@ service cloud.firestore {
       // Accepted or picked up: the courier is on the way.
       function onTheWay(order) {
         return order.status in ['accepted', 'pickedUp'] && order.get('courierID', null) != null;
-      }
-
-      // Client clocks drift, so a time must be within five minutes of the server's.
-      function aboutNow(t) {
-        return t is timestamp && t > request.time - duration.value(5, 'm') && t < request.time + duration.value(5, 'm');
       }
 
       // orders/{id}/tracking/courier: the courier's position, written by their phone.
@@ -347,6 +404,47 @@ service cloud.firestore {
           && aboutNow(request.resource.data.sentAt);
         allow update, delete: if false;
       }
+    }
+
+    // ── Reviews (roadmap Phase 4) ────────────────────────────────────────
+    // reviews/{orderId}: the customer's rating of a delivered or collected order, written once.
+    // Read by the customer, the courier, the store's owners and admins.
+    match /reviews/{orderId} {
+      function reviewedOrder() {
+        return get(/databases/$(database)/documents/orders/$(orderId)).data;
+      }
+
+      function validStars(value) {
+        return value is int && value >= 1 && value <= 5;
+      }
+
+      function validReview(r, order) {
+        return r.keys().hasOnly(['id', 'orderID', 'storeID', 'storeName', 'customerID', 'customerName',
+            'courierID', 'courierName', 'storeStars', 'courierStars', 'comment', 'createdAt'])
+          && r.id == orderId && r.orderID == orderId
+          && order.customerID == request.auth.uid && r.customerID == request.auth.uid
+          && order.status == 'delivered'
+          && r.storeID == order.storeID
+          && r.storeName is string && r.customerName is string
+          && r.get('courierID', null) == order.get('courierID', null)
+          && validStars(r.storeStars)
+          && (order.get('courierID', null) == null
+            ? r.get('courierStars', null) == null
+            : validStars(r.get('courierStars', null)))
+          && (r.get('comment', null) == null || (r.comment is string && r.comment.size() <= 500))
+          && aboutNow(r.createdAt);
+      }
+
+      // A missing review can be looked up by anyone signed in (it shows there's none yet).
+      allow read: if signedIn() && (
+        resource == null
+        || isAdmin()
+        || resource.data.customerID == request.auth.uid
+        || resource.data.get('courierID', null) == request.auth.uid
+        || ownsStore(resource.data.storeID));
+      allow create: if signedIn() && exists(/databases/$(database)/documents/orders/$(orderId))
+        && validReview(request.resource.data, reviewedOrder());
+      allow update, delete: if false;
     }
   }
 }

@@ -21,11 +21,13 @@ final class FirestoreOrderRepository: OrderRepository {
 
     // MARK: Commands
 
-    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote, storeNote: String?) async throws -> Order {
+    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote,
+                    storeNote: String?, fulfillment: Fulfillment, scheduledFor: Date?) async throws -> Order {
         let ref = orders.document()
         let order = try Order.new(
             id: ref.documentID, customer: customer, store: store, items: items,
-            deliveryAddress: deliveryAddress, quote: quote, storeNote: storeNote, now: Date()
+            deliveryAddress: deliveryAddress, quote: quote, storeNote: storeNote,
+            fulfillment: fulfillment, scheduledFor: scheduledFor, now: Date()
         )
         try await ref.setData(FirestoreCoding.encode(order))
         return order
@@ -55,6 +57,23 @@ final class FirestoreOrderRepository: OrderRepository {
         let message = try InMemoryOrderRepository.newMessage(text, in: order, from: sender, id: ref.documentID, at: Date())
         try await ref.setData(FirestoreCoding.encode(message))
         return message
+    }
+
+    /// `reviews/{orderID}`, created once. The rules refuse a second write, which is reported
+    /// as `ReviewError.alreadyReviewed` when a review is already there.
+    func submitReview(_ review: Review) async throws {
+        let ref = db.collection(FirestorePath.reviews).document(review.orderID)
+        do {
+            try await ref.setData(FirestoreCoding.encode(review))
+        } catch {
+            if (try? await self.review(orderID: review.orderID)) != nil { throw ReviewError.alreadyReviewed }
+            throw error
+        }
+    }
+
+    func review(orderID: String) async throws -> Review? {
+        let snapshot = try await db.collection(FirestorePath.reviews).document(orderID).getDocument()
+        return try FirestoreCoding.decode(Review.self, from: snapshot)
     }
 
     private func trackingRef(_ orderID: String) -> DocumentReference {

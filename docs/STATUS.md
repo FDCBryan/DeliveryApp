@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 | Milestone | Status |
 |---|---|
@@ -11,6 +11,7 @@ Last updated: 2026-12-02
 | Roadmap Phase 1 — Stores take part in orders | 🚧 Built, not deployed |
 | Roadmap Phase 2 — Richer menus and ordering | 🚧 Built, not deployed |
 | Roadmap Phase 3 — Live tracking and contact | 🚧 Built, not deployed |
+| Roadmap Phase 4 — Growth and courier tools | 🚧 Built, not deployed |
 | M5 — Polish and TestFlight | ⏳ Next |
 | Later — notifications, payments, … | ⏳ Not started |
 
@@ -73,8 +74,18 @@ Dashboard, stores (create, edit, open/close, feature, delete), map pins for stor
 - **Checked in the simulator** with `-demoTracking YES`: the customer's map, ETA and chat (sending included), and the courier's sharing row.
 - **To go live:** deploy the rules. Old app builds don't show the map or chat but keep working.
 
+### Growth and courier tools (Phase 4, not deployed yet)
+- **Ratings:** once an order is delivered or collected, its customer can rate the store and, if there was one, the courier (1–5 stars) with an optional comment up to 500 characters. A rating is sent once and can't be changed. It's stored at `reviews/{orderID}` rather than the roadmap's `orders/{id}/rating`, so the portal can list a store's reviews in one query. The portal has a **Reviews** page for admins (every store) and for each store's owners, with the average.
+- **Courier approval:** new couriers see "Waiting for approval" until an admin approves them on the portal's **Couriers** page. Only admins can set `isApproved`; removing approval also takes the courier offline.
+- **Online switch:** at the top of the Available tab. Offline couriers don't see waiting orders or the badge; a delivery in progress carries on. The rules let only approved, online couriers read waiting orders and accept them.
+- **Earnings:** the History tab shows delivery fees for today and this week (Monday to Sunday, Manila time), and the last 14 days with deliveries, plus all-time deliveries and cash collected.
+- **Pickup:** at stores with owners, checkout offers **Delivery** or **Pickup**. Pickup has no fee and no courier; the store confirms, prepares and marks it ready, then **Mark collected** when the customer picks it up. Its timeline is Placed → Preparing → Ready for pickup → Collected.
+- **Scheduled orders:** checkout has a **When** menu with half-hour slots, from about 45 minutes ahead up to 48 hours, only when the store will be open. A closed store can still take orders for later. Couriers see a scheduled order 30 minutes before its slot; the rules refuse an earlier accept. Store owners see "For Today 18:30" on the order.
+- **Checked in the simulator:** the online switch, earnings, the new courier's waiting screen, rating a delivered order, and picking a time slot. Pickup isn't in the sample data (no sample store has owners); the tests and rules tests cover it.
+- **To go live:** deploy the rules, the indexes and the portal together, then **approve the existing couriers** on the Couriers page; until then they can't go online. Old app builds can't take orders (they don't set `isOnline`) and don't show pickup, slots or ratings.
+
 ### Tests
-- **App:** 143 unit tests (Swift Testing), all passing. Parameterized tests count once. They cover:
+- **App:** 167 unit tests (Swift Testing), all passing. Parameterized tests count once. They cover:
   - order rules, including two couriers racing to accept
   - in-memory live updates
   - cart and checkout
@@ -82,9 +93,10 @@ Dashboard, stores (create, edit, open/close, feature, delete), map pins for stor
   - the store's steps and opening hours
   - item options, notes, dish search and favourites
   - arrival times, how often the courier's position is sent, and who can chat when
+  - time slots, scheduled and pickup orders, courier approval and the online switch, earnings and ratings
   - one full customer → courier → customer run
-- **Portal:** 30 tests, covering money, delivery pricing (the same example distances as the app), logo sizing, dashboard sums, the store form, opening hours, the store's order queues and menu item options.
-- **Rules:** 82 automated tests in `firebase/rules-tests` against the emulator: admin-only writes, fees and distances, the order lifecycle, the store's steps, opening hours, what owners can and can't change, option groups, order notes, favourites, the courier's location and the order chat.
+- **Portal:** 33 tests, covering money, delivery pricing (the same example distances as the app), logo sizing, dashboard sums, the store form, opening hours, the store's order queues (including pickup and scheduled orders), menu item options and star ratings.
+- **Rules:** 101 automated tests in `firebase/rules-tests` against the emulator: admin-only writes, fees and distances, the order lifecycle, the store's steps, opening hours, what owners can and can't change, option groups, order notes, favourites, the courier's location, the order chat, courier approval and the online switch, pickup, scheduled orders and reviews.
 
 ## Next — M5 polish and release
 
@@ -103,9 +115,8 @@ The full plan, with the order and how to build each feature, is in [ROADMAP.md](
 
 - **Store owners creating stores:** owners run an existing store today; letting them create one (with admin approval) would use `StoreDraft`.
 - **Server-side checks:** a Cloud Function to recompute item prices. It needs the paid Blaze plan; see [FIREBASE.md](FIREBASE.md#known-gaps).
-- **Customer experience:** push notifications (including for new chat messages), online payment, ratings.
+- **Customer experience:** push notifications (including for new chat messages), online payment, average ratings on store cards (Phase 6).
 - **Tracking in the background:** the courier's location is sent only while the app is open; sending with the app in the background needs "Always" location permission and App Store review.
-- **Couriers:** approval before they can take orders. Today anyone can sign up as a courier.
 - **Content:** real promotions and real "Popular near you" ranking, which today are a banner built from store data and a flag on each store. Item and cover photos, which today are placeholders.
 
 ## Decisions made
@@ -119,11 +130,13 @@ The full plan, with the order and how to build each feature, is in [ROADMAP.md](
 | Delivery fee | Base + per km by straight-line distance, one rate set for all stores | 2026-11-30 |
 | Delivery location | Map pin or current location, plus typed street/unit | 2026-11-30 |
 | Currency | Philippine peso, formatted `₱1,234.50` | 2026-12-01 |
-| Couriers | Open sign-up for now | v1 assumption |
+| Couriers | Open sign-up; an admin approves each courier before they can go online | 2026-12-03 |
 | Store owners | Run their store in the web portal; admins link them | 2026-12-02 |
 | Store's steps | Separate `storeStatus` (new → preparing → ready); couriers see orders after the store confirms | 2026-12-02 |
 | Item options | Option groups on the menu item; the chosen options are copied onto the order line and priced into `unitPrice` | 2026-12-03 |
 | Live tracking | One position document per order, written by the courier's phone while the app is open; arrival time from straight-line distance; chat in a subcollection, closed when the order finishes | 2026-12-03 |
+| Ratings | One `reviews/{orderID}` document per order, written once by its customer; top-level so the portal can query by store | 2026-12-03 |
+| Pickup and scheduled orders | Pickup only at stores with owners (they mark it collected); scheduled slots every 30 min within the store's hours, shown to couriers 30 min before | 2026-12-03 |
 
 ## Known limitations
 

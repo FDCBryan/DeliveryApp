@@ -96,6 +96,28 @@ export type UserProfile = {
   role: 'customer' | 'courier' | 'storeOwner';
   name: string;
   phone: string;
+  /** Couriers: set by admins here; until then they can't go online. */
+  isApproved?: boolean;
+  /** Couriers: taking orders right now. */
+  isOnline?: boolean;
+};
+
+/** reviews/{orderID}: the customer's rating of a finished order. Same as the app's Review. */
+export type Review = {
+  id: string;
+  orderID: string;
+  storeID: string;
+  storeName: string;
+  customerID: string;
+  customerName: string;
+  courierID?: string;
+  courierName?: string;
+  /** 1–5. */
+  storeStars: number;
+  /** 1–5; missing for pickup orders. */
+  courierStars?: number;
+  comment?: string;
+  createdAt: Date;
 };
 
 /** An option the customer picked, copied onto the order line. */
@@ -132,6 +154,10 @@ export type Order = {
   storeStatus?: StoreStatus | null;
   /** The customer's note for the store. */
   storeNote?: string;
+  /** Missing on delivery orders. Pickup orders have no courier or fee; the store marks them collected. */
+  fulfillment?: 'delivery' | 'pickup';
+  /** A time slot the customer chose; missing means as soon as possible. */
+  scheduledFor?: Date;
   createdAt: Date;
   updatedAt: Date;
 };

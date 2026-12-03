@@ -20,6 +20,15 @@ nonisolated struct AppUser: Identifiable, Codable, Hashable, Sendable {
     var phone: String
     /// Stores the customer hearted, newest first. Stored on `users/{uid}`; nil until the first one.
     var favoriteStoreIDs: [String]? = nil
+    /// Couriers: set by an admin in the web portal. Until then the courier can't go online.
+    /// Only admins can change it (firestore.rules).
+    var isApproved: Bool? = nil
+    /// Couriers: taking orders right now. Only approved couriers can go online, and only
+    /// online couriers see and accept waiting orders.
+    var isOnline: Bool? = nil
 
     static let maxFavorites = 50
+
+    /// An approved courier who has switched to online.
+    var canTakeOrders: Bool { role == .courier && isApproved == true && isOnline == true }
 }

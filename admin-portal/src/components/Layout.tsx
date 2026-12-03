@@ -13,6 +13,7 @@ export default function Layout() {
             <div key={store.id} className="nav-group">
               {ownedStores.length > 1 && <div className="nav-heading">{store.name}</div>}
               <NavLink to={`/stores/${store.id}/orders`}>Orders</NavLink>
+              <NavLink to={`/stores/${store.id}/reviews`}>Reviews</NavLink>
               <NavLink to={`/stores/${store.id}`} end>Store and menu</NavLink>
             </div>
           ))
@@ -20,6 +21,8 @@ export default function Layout() {
           <>
             <NavLink to="/" end>Dashboard</NavLink>
             <NavLink to="/stores">Stores</NavLink>
+            <NavLink to="/couriers">Couriers</NavLink>
+            <NavLink to="/reviews">Reviews</NavLink>
             <NavLink to="/delivery">Delivery fees</NavLink>
           </>
         )}

@@ -1,8 +1,9 @@
 import MapKit
 import SwiftUI
 
-/// Cart and checkout in one sheet: adjust quantities, pin and describe the delivery location,
-/// review the total (delivery fee by distance), and place the order (cash on delivery in v1).
+/// Cart and checkout in one sheet: adjust quantities, choose delivery or pickup and now or a
+/// time slot, pin and describe the delivery location, review the total (delivery fee by
+/// distance), and place the order (cash on delivery or pickup in v1).
 struct CartView: View {
     @Environment(AppSession.self) private var session
     @Environment(CustomerRouter.self) private var router
@@ -19,6 +20,9 @@ struct CartView: View {
     @State private var isPlacing = false
     @State private var errorMessage: String?
     @State private var isConfirmingClear = false
+    @State private var fulfillment = Fulfillment.delivery
+    /// nil means as soon as possible.
+    @State private var scheduledFor: Date?
     @FocusState private var focusedField: Field?
 
     private enum Field { case address, note, storeNote }
@@ -43,7 +47,17 @@ struct CartView: View {
     }
 
     private var fee: Int? {
-        if case let .success(quote) = quote { quote.fee } else { nil }
+        if isPickup { return 0 }
+        if case let .success(quote) = quote { return quote.fee } else { return nil }
+    }
+
+    private var isPickup: Bool { fulfillment == .pickup }
+
+    /// Pickup needs someone at the store to hand the order over, so only stores with owners offer it.
+    private var offersPickup: Bool { session.cart.store?.hasOwners == true }
+
+    private var slots: [Date] {
+        session.cart.store.map { OrderSchedule.slots(for: $0, from: .now) } ?? []
     }
 
     var body: some View {
@@ -128,48 +142,54 @@ struct CartView: View {
                 Text("e.g. extra napkins, no utensils. Notes for single items are on each item.")
             }
 
-            Section {
-                locationRow
-                TextField("Street, building, unit", text: $addressLine, axis: .vertical)
-                    .textContentType(.fullStreetAddress)
-                    .lineLimit(1...3)
-                    .focused($focusedField, equals: .address)
-                TextField("Note for the courier (optional)", text: $note, axis: .vertical)
-                    .lineLimit(1...3)
-                    .focused($focusedField, equals: .note)
-            } header: {
-                Text("Deliver to")
-            } footer: {
-                if pinned == nil {
-                    Text("Your location is used to work out the delivery fee.")
-                } else if trimmedAddress.isEmpty {
-                    Text("Add the street, building or unit so the courier can find you.")
+            if offersPickup {
+                Section {
+                    Picker("Order type", selection: $fulfillment) {
+                        ForEach(Fulfillment.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } footer: {
+                    if isPickup { Text("Collect your order at the store. No delivery fee.") }
                 }
             }
 
+            whenSection
+
+            if isPickup, let store = cart.store {
+                Section("Pick up at") {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(store.name)
+                        Text(store.address.line).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                deliverToSection
+            }
+
             Section("Payment") {
-                Label("Cash on delivery", systemImage: "banknote")
+                Label(isPickup ? "Cash when you collect" : "Cash on delivery", systemImage: "banknote")
             }
 
             Section {
                 LabeledContent("Subtotal", value: Money.format(cart.subtotal))
-                deliveryFeeRow
+                if !isPickup { deliveryFeeRow }
                 LabeledContent {
                     Text(fee.map { Money.format(cart.subtotal + $0) } ?? "–").bold()
                 } label: {
                     Text("Total").bold()
                 }
             } footer: {
-                if case let .failure(error) = quote, error != .deliveryLocationMissing {
+                if !isPickup, case let .failure(error) = quote, error != .deliveryLocationMissing {
                     Label(error.localizedDescription, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(Brand.red)
                 }
             }
             .monospacedDigit()
 
-            if let closed = storeClosedText {
+            if let closed = storeClosedText, scheduledFor == nil {
                 Section {
-                    Label("\(closed). You can order once the store opens.", systemImage: "moon.zzz.fill")
+                    Label(slots.isEmpty ? "\(closed). You can order once the store opens." : "\(closed). Choose a time above to order for later.",
+                          systemImage: "moon.zzz.fill")
                         .foregroundStyle(Brand.red)
                 }
             }
@@ -182,7 +202,54 @@ struct CartView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of: offersPickup) { _, offers in if !offers { fulfillment = .delivery } }
         .safeAreaInset(edge: .bottom) { placeOrderButton(total: fee.map { cart.subtotal + $0 }) }
+    }
+
+    /// As soon as possible (while the store is open) or a half-hour slot within its hours.
+    @ViewBuilder private var whenSection: some View {
+        let slots = slots
+        let openNow = storeClosedText == nil
+        if openNow || !slots.isEmpty {
+            Section {
+                Picker("When", selection: $scheduledFor) {
+                    if openNow {
+                        Text("As soon as possible").tag(Date?.none)
+                    } else {
+                        Text("Choose a time").tag(Date?.none)
+                    }
+                    ForEach(slots, id: \.self) { slot in
+                        Text(OrderSchedule.text(for: slot)).tag(Date?.some(slot))
+                    }
+                }
+                .pickerStyle(.menu)
+            } footer: {
+                if scheduledFor != nil {
+                    Text(isPickup ? "Collect it from this time." : "The courier sets off shortly before this time.")
+                }
+            }
+        }
+    }
+
+    private var deliverToSection: some View {
+        Section {
+            locationRow
+            TextField("Street, building, unit", text: $addressLine, axis: .vertical)
+                .textContentType(.fullStreetAddress)
+                .lineLimit(1...3)
+                .focused($focusedField, equals: .address)
+            TextField("Note for the courier (optional)", text: $note, axis: .vertical)
+                .lineLimit(1...3)
+                .focused($focusedField, equals: .note)
+        } header: {
+            Text("Deliver to")
+        } footer: {
+            if pinned == nil {
+                Text("Your location is used to work out the delivery fee.")
+            } else if trimmedAddress.isEmpty {
+                Text("Add the street, building or unit so the courier can find you.")
+            }
+        }
     }
 
     /// Before a spot is pinned: "Use my current location" (one tap) or "Choose on the map".
@@ -318,7 +385,10 @@ struct CartView: View {
     }
 
     private var canPlace: Bool {
-        !isPlacing && !trimmedAddress.isEmpty && !session.cart.isEmpty && fee != nil && storeClosedText == nil
+        guard !isPlacing, !session.cart.isEmpty, fee != nil else { return false }
+        if !isPickup, trimmedAddress.isEmpty { return false }
+        // As soon as possible needs the store open now; a slot is checked when the order is placed.
+        return scheduledFor != nil || storeClosedText == nil
     }
 
     /// Set while the cart's store is outside its opening hours (or switched off).
@@ -331,11 +401,13 @@ struct CartView: View {
         focusedField = nil
         isPlacing = true
         errorMessage = nil
-        let address = deliveryAddress
+        let address = isPickup ? nil : deliveryAddress
+        let fulfillment = fulfillment
+        let scheduledFor = scheduledFor
         Task {
             defer { isPlacing = false }
             do {
-                let order = try await session.checkout(deliveryAddress: address, shownFee: fee)
+                let order = try await session.checkout(fulfillment, deliveryAddress: address, shownFee: fee, scheduledFor: scheduledFor)
                 router.showOrder(order.id)
             } catch {
                 errorMessage = error.localizedDescription

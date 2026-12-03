@@ -19,7 +19,7 @@ import {
 } from 'firebase/firestore';
 import { firebase } from './firebase';
 import { STANDARD_SETTINGS, type DeliverySettings } from './delivery';
-import type { MenuItem, Order, OrderStatus, Store, StoreStatus, UserProfile } from './types';
+import type { MenuItem, Order, OrderStatus, Review, Store, StoreStatus, UserProfile } from './types';
 
 // Collection names match the app's FirestorePath.
 const STORES = 'stores';
@@ -30,6 +30,7 @@ const USERS = 'users';
 const ADMINS = 'admins';
 const CONFIG = 'config';
 const DELIVERY_SETTINGS = 'delivery';
+const REVIEWS = 'reviews';
 
 const db = () => firebase().db;
 
@@ -63,6 +64,19 @@ export async function storesOwnedBy(uid: string): Promise<Store[]> {
   return snapshot.docs
     .map((d) => ({ ...(d.data() as Store), id: d.id }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Every courier account (admins only), newest sign-ups waiting for approval first. */
+export async function listCouriers(): Promise<UserProfile[]> {
+  const snapshot = await getDocs(query(collection(db(), USERS), where('role', '==', 'courier')));
+  return snapshot.docs
+    .map((d) => ({ ...(d.data() as UserProfile), id: d.id }))
+    .sort((a, b) => Number(Boolean(a.isApproved)) - Number(Boolean(b.isApproved)) || a.name.localeCompare(b.name));
+}
+
+/** Admins only. Taking approval away also takes the courier offline. */
+export async function setCourierApproved(uid: string, approved: boolean): Promise<void> {
+  await updateDoc(doc(db(), USERS, uid), approved ? { isApproved: true } : { isApproved: false, isOnline: false });
 }
 
 /** Admins only. */
@@ -155,6 +169,7 @@ function toOrder(id: string, data: DocumentData): Order {
     id,
     createdAt: (data.createdAt as Timestamp).toDate(),
     updatedAt: (data.updatedAt as Timestamp).toDate(),
+    scheduledFor: data.scheduledFor ? (data.scheduledFor as Timestamp).toDate() : undefined,
   };
 }
 
@@ -172,6 +187,11 @@ export function watchStoreOrders(
 /** The store confirms (preparing) or finishes (ready) an order. */
 export async function setStoreStatus(orderID: string, storeStatus: Exclude<StoreStatus, 'rejected'>): Promise<void> {
   await updateDoc(doc(db(), ORDERS, orderID), { storeStatus, updatedAt: Timestamp.now() });
+}
+
+/** The customer has collected a pickup order. */
+export async function markCollected(orderID: string): Promise<void> {
+  await updateDoc(doc(db(), ORDERS, orderID), { status: 'delivered', updatedAt: Timestamp.now() });
 }
 
 /** The store declines a new order, which cancels it. */
@@ -198,6 +218,20 @@ export async function countOrdersByStatus(status: OrderStatus): Promise<number> 
 
 export async function countUsers(role: 'customer' | 'courier'): Promise<number> {
   return (await getCountFromServer(query(collection(db(), USERS), where('role', '==', role)))).data().count;
+}
+
+// ── Reviews ──────────────────────────────────────────────────────────────
+/** The latest reviews, of one store or (admins) of every store. */
+export async function listReviews(storeID?: string, count = 100): Promise<Review[]> {
+  const q = storeID
+    ? query(collection(db(), REVIEWS), where('storeID', '==', storeID), orderBy('createdAt', 'desc'), limit(count))
+    : query(collection(db(), REVIEWS), orderBy('createdAt', 'desc'), limit(count));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((d) => ({
+    ...(d.data() as Review),
+    id: d.id,
+    createdAt: (d.data().createdAt as Timestamp).toDate(),
+  }));
 }
 
 // ── Delivery fee settings ────────────────────────────────────────────────

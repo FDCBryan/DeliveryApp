@@ -22,11 +22,16 @@ struct CourierTabView: View {
                 .tag(CourierRouter.Tab.profile)
         }
         .environment(router)
-        .task(id: router.reloadToken) {
+        .task(id: "\(session.user?.canTakeOrders == true)/\(router.reloadToken)") {
+            // Offline or unapproved couriers see no waiting orders, so no badge either.
+            guard session.user?.canTakeOrders == true else {
+                availableCount = 0
+                return
+            }
             // The Available tab shows the error; the badge just clears until Retry.
             do {
                 for try await orders in session.orders.availableOrders() {
-                    availableCount = orders.count
+                    availableCount = orders.filter { $0.isDueForCouriers(at: .now) }.count
                 }
             } catch {
                 availableCount = 0

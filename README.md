@@ -20,7 +20,7 @@ Open `DeliveryApp.xcodeproj` in Xcode 27 and run the **DeliveryApp** scheme. The
 
 | How you launch it | Data |
 |---|---|
-| Debug, launch argument `-demoRole customer` or `-demoRole courier` | Sample data, already signed in. Add `-demoTracking YES` for an order already on its way, with the courier on the map and a message in the chat |
+| Debug, launch argument `-demoRole customer`, `-demoRole courier` or `-demoRole newCourier` | Sample data, already signed in (`newCourier` is waiting for approval). Add `-demoTracking YES` for an order already on its way, with the courier on the map and a message in the chat |
 | Debug, launch argument `-firebaseEmulator YES` | The local Firebase emulator ([FIREBASE.md](docs/FIREBASE.md#local-emulator)) |
 | `DeliveryApp/GoogleService-Info.plist` present | The live Firebase project `deliveryapp-acec8` |
 | None of the above | Sample data in memory; sign in with the demo buttons |

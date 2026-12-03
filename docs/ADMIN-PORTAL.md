@@ -13,7 +13,9 @@ A web app in [`admin-portal/`](../admin-portal) for running DeliveryApp's stores
 | **Delivery fees** | Base fee, the distance it covers, the price per km after that, and the maximum distance, with a preview of what customers pay. These rates apply to every store. |
 | **Opening hours** | On the store editor: per day, closed or one or two time ranges (Manila time). Outside them the app shows "Closed · Opens at 10:00" and orders are refused. Leave hours off to use only the open switch. |
 | **Store owners** | On the store editor (admins): link the store-owner accounts that run it. |
-| **Orders** (per store) | Live orders in three queues: **New** (Confirm or Decline), **Preparing** (Mark ready) and **Ready for pickup**, plus a switch to stop taking orders. Each order shows the chosen options, item notes and the customer's note for the store. |
+| **Orders** (per store) | Live orders in three queues: **New** (Confirm or Decline), **Preparing** (Mark ready) and **Ready for pickup**, plus a switch to stop taking orders. Each order shows the chosen options, item notes and the customer's note for the store. Pickup orders are marked **Pickup** and get **Mark collected** once ready; scheduled orders show their slot, e.g. **For Today 18:30**. |
+| **Reviews** | Customers' ratings with the average: every store's for admins, one store's for its owners (under the store in the menu). |
+| **Couriers** (admins) | Every courier, whether they're approved and online. **Approve** lets a new courier go online and take orders; **Remove approval** takes them offline. |
 
 ### For store owners
 
@@ -78,7 +80,7 @@ cd admin-portal && npm test
 cd admin-portal && npm run build
 ```
 
-The first runs the tests (money, delivery pricing, logo sizing, dashboard sums, store form, opening hours, store order queues, menu item options); the second runs the type check and the production build.
+The first runs the tests (money, delivery pricing, logo sizing, dashboard sums, store form, opening hours, store order queues, pickup and scheduled orders, menu item options, star ratings); the second runs the type check and the production build.
 
 ## Not done yet
 

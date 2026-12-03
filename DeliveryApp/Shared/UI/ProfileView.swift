@@ -12,6 +12,9 @@ struct ProfileView: View {
                         LabeledContent("Name", value: user.name)
                         LabeledContent("Phone", value: user.phone)
                         LabeledContent("Role", value: user.role.title)
+                        if user.role == .courier {
+                            LabeledContent("Account", value: user.isApproved == true ? "Approved" : "Waiting for approval")
+                        }
                     }
                 }
 

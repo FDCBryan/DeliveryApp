@@ -81,7 +81,8 @@ struct ActiveDeliveryView: View {
     }
 }
 
-/// Finished deliveries (delivered or cancelled), newest first, with a short summary.
+/// Finished deliveries (delivered or cancelled), newest first, with earnings from delivery
+/// fees by day and week.
 struct DeliveryHistoryView: View {
     @Environment(AppSession.self) private var session
     @Environment(CourierRouter.self) private var router
@@ -94,11 +95,15 @@ struct DeliveryHistoryView: View {
     var body: some View {
         NavigationStack {
             List {
-                if !delivered.isEmpty {
+                if !delivered.isEmpty, let user = session.user {
+                    earnings(CourierEarnings(orders: delivered, courierID: user.id, now: .now))
                     Section {
                         LabeledContent("Deliveries", value: "\(delivered.count)")
                         LabeledContent("Cash collected", value: Money.format(delivered.reduce(0) { $0 + $1.total }))
-                        LabeledContent("Delivery fees", value: Money.format(delivered.reduce(0) { $0 + $1.deliveryFee }))
+                    } header: {
+                        Text("All time")
+                    } footer: {
+                        Text("Cash collected includes the food, which goes to the store.")
                     }
                     .monospacedDigit()
                 }
@@ -134,6 +139,45 @@ struct DeliveryHistoryView: View {
                 }
             }
         }
+    }
+}
+
+extension DeliveryHistoryView {
+    /// Today and this week up top, then the last two weeks day by day.
+    private func earnings(_ earnings: CourierEarnings) -> some View {
+        Section {
+            HStack {
+                earningsTile("Today", Money.format(earnings.today))
+                Divider()
+                earningsTile("This week", Money.format(earnings.thisWeek),
+                             detail: "\(earnings.deliveriesThisWeek) deliver\(earnings.deliveriesThisWeek == 1 ? "y" : "ies")")
+            }
+            .padding(.vertical, 4)
+            ForEach(earnings.days.prefix(14)) { day in
+                LabeledContent {
+                    Text(Money.format(day.fees))
+                } label: {
+                    Text(day.date, format: Date.FormatStyle(timeZone: WeeklyHours.timeZone).weekday(.abbreviated).day().month(.abbreviated))
+                    Text("\(day.deliveries) deliver\(day.deliveries == 1 ? "y" : "ies")")
+                }
+            }
+        } header: {
+            Text("Earnings")
+        } footer: {
+            Text("Delivery fees from delivered orders.")
+        }
+        .monospacedDigit()
+    }
+
+    private func earningsTile(_ title: String, _ value: String, detail: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.title2.weight(.bold))
+            if let detail {
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

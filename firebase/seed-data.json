@@ -15,6 +15,8 @@
       "password" : "demo-pass-1",
       "user" : {
         "id" : "user-courier-1",
+        "isApproved" : true,
+        "isOnline" : true,
         "name" : "Ben Cruz",
         "phone" : "555-0202",
         "role" : "courier"
@@ -29,9 +31,19 @@
         "phone" : "555-0303",
         "role" : "customer"
       }
+    },
+    {
+      "email" : "newcourier@demo.test",
+      "password" : "demo-pass-1",
+      "user" : {
+        "id" : "user-courier-2",
+        "name" : "Dan Santos",
+        "phone" : "555-0404",
+        "role" : "courier"
+      }
     }
   ],
-  "exportedAt" : "2026-12-03T01:27:20Z",
+  "exportedAt" : "2026-12-03T04:13:30Z",
   "menuItems" : [
     {
       "category" : "Burgers",
@@ -518,7 +530,7 @@
   ],
   "orders" : [
     {
-      "createdAt" : "2026-12-03T01:21:20Z",
+      "createdAt" : "2026-12-03T04:07:30Z",
       "customerID" : "user-customer-1",
       "customerName" : "Ana Reyes",
       "customerPhone" : "555-0101",
@@ -554,10 +566,10 @@
       "storeName" : "Burger Barn",
       "subtotal" : 2147,
       "total" : 7247,
-      "updatedAt" : "2026-12-03T01:21:20Z"
+      "updatedAt" : "2026-12-03T04:07:30Z"
     },
     {
-      "createdAt" : "2026-12-03T01:25:20Z",
+      "createdAt" : "2026-12-03T04:11:30Z",
       "customerID" : "user-customer-2",
       "customerName" : "Carla Lim",
       "customerPhone" : "555-0303",
@@ -593,13 +605,13 @@
       "storeName" : "Noodle House",
       "subtotal" : 2697,
       "total" : 7897,
-      "updatedAt" : "2026-12-03T01:25:20Z"
+      "updatedAt" : "2026-12-03T04:11:30Z"
     },
     {
       "courierID" : "user-courier-1",
       "courierName" : "Ben Cruz",
       "courierPhone" : "555-0202",
-      "createdAt" : "2026-12-01T23:27:20Z",
+      "createdAt" : "2026-12-02T02:13:30Z",
       "customerID" : "user-customer-1",
       "customerName" : "Ana Reyes",
       "customerPhone" : "555-0101",
@@ -635,7 +647,7 @@
       "storeName" : "Corner Bakery",
       "subtotal" : 1875,
       "total" : 7775,
-      "updatedAt" : "2026-12-02T00:02:20Z"
+      "updatedAt" : "2026-12-02T02:48:30Z"
     }
   ],
   "stores" : [

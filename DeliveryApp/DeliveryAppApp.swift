@@ -12,7 +12,7 @@ struct DeliveryAppApp: App {
     }
 
     /// Picks the backend:
-    /// 1. Debug `-demoRole customer|courier`: sample data, already signed in (screenshots, UI tests).
+    /// 1. Debug `-demoRole customer|courier|newCourier`: sample data, already signed in (screenshots, UI tests).
     ///    Add `-demoTracking YES` for an order already on its way, with the courier on the map.
     /// 2. Debug `-firebaseEmulator YES`: the local Firebase Emulator Suite (docs/FIREBASE.md).
     /// 3. GoogleService-Info.plist in the app: the real Firebase project.
@@ -23,6 +23,7 @@ struct DeliveryAppApp: App {
         let demoUser: AppUser? = switch defaults.string(forKey: "demoRole") {
         case "customer": MockData.customer
         case "courier": MockData.courier
+        case "newCourier": MockData.newCourier
         default: nil
         }
         if let demoUser {
