@@ -44,7 +44,60 @@ final class FirestoreOrderRepository: OrderRepository {
         )
     }
 
+    func shareCourierPosition(_ position: CourierPosition, orderID: String) async throws {
+        try await trackingRef(orderID).setData(FirestoreCoding.encode(position))
+    }
+
+    func sendMessage(_ text: String, orderID: String, from sender: AppUser) async throws -> ChatMessage {
+        let snapshot = try await orders.document(orderID).getDocument()
+        guard let order = try FirestoreCoding.decode(Order.self, from: snapshot) else { throw OrderError.notFound }
+        let ref = orders.document(orderID).collection(FirestorePath.messages).document()
+        let message = try InMemoryOrderRepository.newMessage(text, in: order, from: sender, id: ref.documentID, at: Date())
+        try await ref.setData(FirestoreCoding.encode(message))
+        return message
+    }
+
+    private func trackingRef(_ orderID: String) -> DocumentReference {
+        orders.document(orderID).collection(FirestorePath.tracking).document(FirestorePath.courierTracking)
+    }
+
     // MARK: Streams
+
+    func courierPosition(orderID: String) -> AsyncThrowingStream<CourierPosition?, Error> {
+        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let registration = trackingRef(orderID).addSnapshotListener { snapshot, error in
+                if let error {
+                    Self.log(error, "tracking \(orderID)")
+                    continuation.finish(throwing: BackendError(error))
+                    return
+                }
+                guard let data = snapshot?.data() else {
+                    continuation.yield(nil)
+                    return
+                }
+                continuation.yield(try? Firestore.Decoder().decode(CourierPosition.self, from: data))
+            }
+            let handle = ListenerHandle(registration)
+            continuation.onTermination = { _ in handle.remove() }
+        }
+    }
+
+    func messages(orderID: String) -> AsyncThrowingStream<[ChatMessage], Error> {
+        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let query = orders.document(orderID).collection(FirestorePath.messages).order(by: "sentAt")
+            let registration = query.addSnapshotListener { snapshot, error in
+                if let error {
+                    Self.log(error, "messages \(orderID)")
+                    continuation.finish(throwing: BackendError(error))
+                    return
+                }
+                guard let snapshot else { return }
+                continuation.yield(FirestoreCoding.decodeAll(ChatMessage.self, from: snapshot.documents))
+            }
+            let handle = ListenerHandle(registration)
+            continuation.onTermination = { _ in handle.remove() }
+        }
+    }
 
     func customerOrders(customerID: String) -> AsyncThrowingStream<[Order], Error> {
         listen(orders.whereField("customerID", isEqualTo: customerID).order(by: "createdAt", descending: true))

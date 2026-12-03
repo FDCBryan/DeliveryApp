@@ -297,6 +297,56 @@ service cloud.firestore {
         || storeRejecting());
 
       allow delete: if false;
+
+      // ── Live tracking and chat (roadmap Phase 3) ─────────────────────────
+      function orderNow() {
+        return get(/databases/$(database)/documents/orders/$(orderId)).data;
+      }
+
+      // The order's customer, or its assigned courier.
+      function isParticipant(order) {
+        return signedIn()
+          && (order.customerID == request.auth.uid || order.get('courierID', null) == request.auth.uid);
+      }
+
+      // Accepted or picked up: the courier is on the way.
+      function onTheWay(order) {
+        return order.status in ['accepted', 'pickedUp'] && order.get('courierID', null) != null;
+      }
+
+      // Client clocks drift, so a time must be within five minutes of the server's.
+      function aboutNow(t) {
+        return t is timestamp && t > request.time - duration.value(5, 'm') && t < request.time + duration.value(5, 'm');
+      }
+
+      // orders/{id}/tracking/courier: the courier's position, written by their phone.
+      match /tracking/{docId} {
+        allow read: if isParticipant(orderNow());
+        allow create, update: if docId == 'courier'
+          && orderNow().get('courierID', null) == request.auth.uid
+          && onTheWay(orderNow())
+          && request.resource.data.keys().hasOnly(['latitude', 'longitude', 'updatedAt'])
+          && request.resource.data.latitude is number && math.abs(request.resource.data.latitude) <= 90
+          && request.resource.data.longitude is number && math.abs(request.resource.data.longitude) <= 180
+          && aboutNow(request.resource.data.updatedAt);
+        allow delete: if false;
+      }
+
+      // orders/{id}/messages/{messageId}: customer ↔ courier chat, sent while the order is on
+      // its way and readable by both afterwards. Never edited or deleted.
+      match /messages/{messageId} {
+        allow read: if isParticipant(orderNow());
+        allow create: if isParticipant(orderNow())
+          && onTheWay(orderNow())
+          && request.resource.data.keys().hasOnly(['id', 'senderID', 'senderName', 'text', 'sentAt'])
+          && request.resource.data.id == messageId
+          && request.resource.data.senderID == request.auth.uid
+          && request.resource.data.senderName is string && request.resource.data.senderName.size() > 0
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && aboutNow(request.resource.data.sentAt);
+        allow update, delete: if false;
+      }
     }
   }
 }

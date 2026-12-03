@@ -7,6 +7,8 @@ struct OrderDetailView: View {
     let orderID: String
     /// Called after this courier accepts the order (e.g. to switch to the Active tab).
     var onAccepted: (() -> Void)?
+    /// Set on the courier's Active tab: whether their location is reaching the customer.
+    var sharingState: CourierLocationSharer.State? = nil
 
     @Environment(AppSession.self) private var session
     @State private var order: Order?
@@ -66,7 +68,13 @@ struct OrderDetailView: View {
     private func content(_ order: Order) -> some View {
         List {
             Section("Status") {
+                if order.isBeingTracked, !isCourierView, order.customerID == session.user?.id {
+                    LiveTrackingMap(order: order)
+                }
                 StatusTimeline(order: order)
+                if let sharingState, order.isBeingTracked {
+                    SharingStatusRow(state: sharingState)
+                }
             }
 
             Section("Items") {
@@ -127,6 +135,15 @@ struct OrderDetailView: View {
                     contactRow(title: "Courier", name: courierName, phone: order.courierPhone)
                 } else {
                     LabeledContent("Courier", value: order.status == .cancelled ? "None" : "Waiting for a courier…")
+                }
+                if let user = session.user, order.courierID != nil, order.isParticipant(user.id) {
+                    NavigationLink {
+                        OrderChatView(order: order)
+                    } label: {
+                        Label(order.chatIsOpen ? "Message \(isCourierView ? "customer" : "courier")" : "Messages",
+                              systemImage: "bubble.left.and.bubble.right.fill")
+                            .foregroundStyle(Brand.red)
+                    }
                 }
             }
 

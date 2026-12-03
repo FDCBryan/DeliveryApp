@@ -9,6 +9,7 @@ struct ActiveDeliveryView: View {
     @State private var justCompleted: Order?
     @State private var hasLoaded = false
     @State private var loadError: String?
+    @State private var locationSharer = CourierLocationSharer()
 
     var body: some View {
         NavigationStack {
@@ -20,7 +21,7 @@ struct ActiveDeliveryView: View {
                     }
                     .navigationTitle("Active")
                 } else if let active {
-                    OrderDetailView(orderID: active.id)
+                    OrderDetailView(orderID: active.id, sharingState: locationSharer.state)
                 } else if let justCompleted {
                     completion(justCompleted)
                 } else if hasLoaded {
@@ -53,6 +54,12 @@ struct ActiveDeliveryView: View {
                 } catch {
                     loadError = error.localizedDescription
                 }
+            }
+            // Shares the courier's position while this delivery is on its way; a new order,
+            // or none, cancels the task and stops location updates.
+            .task(id: active?.isBeingTracked == true ? active?.id : nil) {
+                guard let active, active.isBeingTracked else { return }
+                await locationSharer.share(orderID: active.id, using: session.orders)
             }
         }
     }

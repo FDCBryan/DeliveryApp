@@ -64,7 +64,7 @@ The emulator forgets everything when it stops. Add `--export-on-exit <dir>` and 
 
 ## Rules tests
 
-`firebase/rules-tests` checks `firestore.rules` against the Firestore emulator: pricing, the order lifecycle, the store's steps, opening hours, owners and admins, option groups, order notes and favourites. It starts and stops its own emulator:
+`firebase/rules-tests` checks `firestore.rules` against the Firestore emulator: pricing, the order lifecycle, the store's steps, opening hours, owners and admins, option groups, order notes, favourites, the courier's location and the order chat. It starts and stops its own emulator:
 
 ```bash
 cd firebase/rules-tests && npm install && npm test
@@ -113,4 +113,6 @@ To remove an admin, delete their document.
 - **A courier can clear their own `activeOrderID`** and take a second order. It affects only that courier.
 - **Couriers can read orders still waiting for their store.** The app hides them until the store confirms, but the rules let couriers read every placed order (the same gap as the customer's phone).
 - **Store owners can see the customer's name and phone** on their orders, as couriers can after accepting.
+- **The courier's location has no history,** only the latest position, and a customer can't see a courier who has stopped sharing. Both are by design for now.
+- **Phone numbers aren't masked.** The customer and courier call each other's real numbers, as before; masking needs a calling service.
 - **`firebase/storage.rules` is unused.** Logos live in Firestore; the file only keeps Cloud Storage closed.

@@ -2,8 +2,8 @@
 
 A food-delivery app for iPhone with two roles in one app:
 
-- **Customers** browse and search stores and dishes, keep favourites, choose options such as size and add-ons, add notes for the store, order from one store at a time, pin where to deliver, pay cash on delivery and follow the order live.
-- **Couriers** see waiting orders from every store, accept one, pick it up and deliver it.
+- **Customers** browse and search stores and dishes, keep favourites, choose options such as size and add-ons, add notes for the store, order from one store at a time, pin where to deliver, pay cash on delivery and follow the order live, with the courier on a map, an arrival time and a chat with the courier.
+- **Couriers** see waiting orders from every store, accept one, pick it up and deliver it, sharing their location with the customer on the way.
 - **Store owners** confirm each order and mark it ready, in the web portal.
 
 Stores, menus (with options), logos, opening hours and delivery rates are managed in a small **web portal**, by admins and by store owners. Prices are in Philippine pesos, and delivery fees depend on the distance from the store.
@@ -20,7 +20,7 @@ Open `DeliveryApp.xcodeproj` in Xcode 27 and run the **DeliveryApp** scheme. The
 
 | How you launch it | Data |
 |---|---|
-| Debug, launch argument `-demoRole customer` or `-demoRole courier` | Sample data, already signed in |
+| Debug, launch argument `-demoRole customer` or `-demoRole courier` | Sample data, already signed in. Add `-demoTracking YES` for an order already on its way, with the courier on the map and a message in the chat |
 | Debug, launch argument `-firebaseEmulator YES` | The local Firebase emulator ([FIREBASE.md](docs/FIREBASE.md#local-emulator)) |
 | `DeliveryApp/GoogleService-Info.plist` present | The live Firebase project `deliveryapp-acec8` |
 | None of the above | Sample data in memory; sign in with the demo buttons |
