@@ -64,7 +64,7 @@ The emulator forgets everything when it stops. Add `--export-on-exit <dir>` and 
 
 ## Rules tests
 
-`firebase/rules-tests` checks `firestore.rules` against the Firestore emulator: pricing, the order lifecycle, the store's steps, opening hours, owners and admins, option groups, order notes, favourites, the courier's location and the order chat. It starts and stops its own emulator:
+`firebase/rules-tests` checks `firestore.rules` against the Firestore emulator: pricing, the order lifecycle, the store's steps, opening hours, owners and admins, option groups, order notes, favourites, the courier's location, the order chat, courier approval and the online switch, pickup, scheduled orders and reviews. It starts and stops its own emulator:
 
 ```bash
 cd firebase/rules-tests && npm install && npm test
@@ -86,6 +86,7 @@ git switch main && git pull
 | Admin portal | `cd admin-portal && npm run build && cd .. && firebase deploy --project prod --only hosting` |
 
 - **Rules and app go together:** when a change touches both the rules and the app or portal (as the delivery-fee change did), deploy the rules and the portal together. Older app builds may stop working against the new rules.
+- **Approve couriers after deploying Phase 4:** the rules then let only approved, online couriers take orders. Approve each existing courier on the portal's **Couriers** page; they then turn on the switch in the app.
 - **No seeding the live project:** don't run the seed script with `--production` on the live project. It would add the sample Makati stores. Add real stores in the admin portal instead.
 
 ## Admins
@@ -115,4 +116,6 @@ To remove an admin, delete their document.
 - **Store owners can see the customer's name and phone** on their orders, as couriers can after accepting.
 - **The courier's location has no history,** only the latest position, and a customer can't see a courier who has stopped sharing. Both are by design for now.
 - **Phone numbers aren't masked.** The customer and courier call each other's real numbers, as before; masking needs a calling service.
+- **Scheduled times aren't re-checked at accept time against the hours,** only when placed. If a store changes its hours afterwards, the order still goes ahead at the slot.
+- **Ratings aren't averaged yet.** That needs a function (Phase 6); the portal works out a store's average from the reviews it loads.
 - **`firebase/storage.rules` is unused.** Logos live in Firestore; the file only keeps Cloud Storage closed.

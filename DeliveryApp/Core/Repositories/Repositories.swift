@@ -12,6 +12,10 @@ protocol AuthRepository: AnyObject {
     func signOut() throws
     /// Saves the signed-in user's favourite stores (`AppUser.favoriteStoreIDs`).
     func setFavoriteStores(_ storeIDs: [String]) async throws
+    /// Couriers: goes online or offline (`AppUser.isOnline`). Only approved couriers can go online.
+    func setOnline(_ isOnline: Bool) async throws
+    /// Re-reads the signed-in user's profile, e.g. to see whether an admin has approved them.
+    func refreshProfile() async throws -> AppUser
 }
 
 protocol StoreRepository: AnyObject {
@@ -25,7 +29,9 @@ protocol StoreRepository: AnyObject {
 }
 
 protocol OrderRepository: AnyObject {
-    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote, storeNote: String?) async throws -> Order
+    /// `fulfillment` pickup ignores the address and quote; `scheduledFor` nil means as soon as possible.
+    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote,
+                    storeNote: String?, fulfillment: Fulfillment, scheduledFor: Date?) async throws -> Order
 
     /// Claims a placed order for a courier. Must be atomic: when two couriers accept
     /// the same order, exactly one succeeds and the other gets `OrderError.alreadyTaken`.
@@ -54,6 +60,21 @@ protocol OrderRepository: AnyObject {
     func messages(orderID: String) -> AsyncThrowingStream<[ChatMessage], Error>
     /// Sends a message as `sender`, who must be the order's customer or courier, while the chat is open.
     func sendMessage(_ text: String, orderID: String, from sender: AppUser) async throws -> ChatMessage
+
+    // MARK: Reviews (roadmap Phase 4)
+
+    /// Saves the customer's rating of a finished order. Once only: a second one throws `ReviewError.alreadyReviewed`.
+    func submitReview(_ review: Review) async throws
+    /// The rating left on this order, or nil if there isn't one yet.
+    func review(orderID: String) async throws -> Review?
+}
+
+extension OrderRepository {
+    /// An as-soon-as-possible delivery.
+    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote, storeNote: String?) async throws -> Order {
+        try await placeOrder(customer: customer, store: store, items: items, deliveryAddress: deliveryAddress, quote: quote,
+                             storeNote: storeNote, fulfillment: .delivery, scheduledFor: nil)
+    }
 }
 
 /// Sign-up input after trimming and validation; shared by every `AuthRepository`.

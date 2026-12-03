@@ -75,6 +75,9 @@ code { background: #f0f0f3; padding: 1px 5px; border-radius: 5px; font-size: 13p
 .badge.cancelled { background: #eeeef0; color: var(--muted); }
 .badge.open { background: #e2f6ea; color: var(--ok); }
 .badge.closed { background: #eeeef0; color: var(--muted); }
+.badge.pickup { background: #f3e8ff; color: #7a3db8; }
+.badge.scheduled { background: #e1efff; color: #1b5fb8; }
+.stars { color: #f2a900; letter-spacing: 1px; white-space: nowrap; }
 
 .logo { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: var(--yellow); background: var(--red); overflow: hidden; flex-shrink: 0; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 .logo img { width: 100%; height: 100%; object-fit: cover; }

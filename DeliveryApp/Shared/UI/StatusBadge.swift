@@ -11,7 +11,7 @@ struct StatusBadge: View {
             return storeStatus.title
         }
         if status == .cancelled, order.storeStatus == .rejected { return StoreStatus.rejected.title }
-        return status.title
+        return order.statusTitle
     }
 
     var body: some View {

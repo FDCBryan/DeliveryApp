@@ -17,6 +17,18 @@ struct OrderRow: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+            if order.isPickup || (order.scheduledFor != nil && order.status.isActive) {
+                HStack(spacing: 8) {
+                    if order.isPickup {
+                        Label("Pickup", systemImage: "bag")
+                    }
+                    if let scheduledFor = order.scheduledFor, order.status.isActive {
+                        Label(OrderSchedule.text(for: scheduledFor), systemImage: "calendar.badge.clock")
+                    }
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Brand.red)
+            }
             HStack {
                 Text("\(order.itemCount) item\(order.itemCount == 1 ? "" : "s") · \(Money.format(order.total))")
                 Spacer()

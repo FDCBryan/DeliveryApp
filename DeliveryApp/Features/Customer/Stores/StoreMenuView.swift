@@ -167,7 +167,10 @@ private struct StoreInfoHeader: View {
                 .foregroundStyle(.secondary)
 
             if let closed = store.closedText(at: .now) {
-                Label("\(closed). You can browse the menu, but orders open with the store.", systemImage: "moon.zzz.fill")
+                Label(OrderSchedule.slots(for: store, from: .now).isEmpty
+                      ? "\(closed). You can browse the menu, but orders open with the store."
+                      : "\(closed). You can order now for a time when it's open.",
+                      systemImage: "moon.zzz.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Brand.red)
             }

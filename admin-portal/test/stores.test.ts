@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_HOURS, describeDay, formToHours, hoursToForm, isWithinHours, manilaWeekdayAndMinute, toMinutes, type HoursForm,
 } from '../src/lib/hours';
-import { groupStoreOrders, storeActions, storeOrderLabel } from '../src/lib/storeOrders';
+import { ACTION_LABELS, groupStoreOrders, scheduleText, storeActions, storeOrderLabel } from '../src/lib/storeOrders';
+import { averageStars, starsText } from '../src/lib/reviews';
 import type { Order } from '../src/lib/types';
 
 // Same instant as the app's tests (Fixture.now): Friday 16:00 in Manila.
@@ -83,5 +84,36 @@ describe('store orders', () => {
     expect(storeOrderLabel(order('1', { storeStatus: 'ready' }))).toBe('Ready · Waiting for a courier');
     expect(storeOrderLabel(order('1', { storeStatus: 'rejected', status: 'cancelled' }))).toBe('Declined');
     expect(storeOrderLabel(order('1', { status: 'cancelled' }))).toBe('Cancelled by the customer');
+  });
+
+  it('handles pickup orders: no courier, and the store marks them collected', () => {
+    const pickup = (extra: Partial<Order>) => order('1', { fulfillment: 'pickup', deliveryFee: 0, total: 1000, ...extra });
+    expect(storeActions(pickup({}))).toEqual(['confirm', 'reject']);
+    expect(storeActions(pickup({ storeStatus: 'ready' }))).toEqual(['collected']);
+    expect(storeActions(order('1', { storeStatus: 'ready' }))).toEqual([]);
+    expect(ACTION_LABELS.collected).toBe('Mark collected');
+    expect(storeOrderLabel(pickup({}))).toBe('New pickup order');
+    expect(storeOrderLabel(pickup({ storeStatus: 'preparing' }))).toBe('Preparing · Pickup');
+    expect(storeOrderLabel(pickup({ storeStatus: 'ready' }))).toBe('Ready · Waiting for the customer');
+    expect(storeOrderLabel(pickup({ storeStatus: 'ready', status: 'delivered' }))).toBe('Collected');
+    const groups = groupStoreOrders([pickup({ storeStatus: 'ready' }), pickup({ storeStatus: 'ready', status: 'delivered' })]);
+    expect(groups.ready).toHaveLength(1);
+    expect(groups.done).toHaveLength(1);
+  });
+
+  it('describes scheduled times in Manila time', () => {
+    const at = (hoursLater: number) => new Date(FRIDAY_4PM.getTime() + hoursLater * 3_600_000);
+    expect(scheduleText(at(2.5), FRIDAY_4PM)).toBe('Today 18:30');
+    expect(scheduleText(at(20), FRIDAY_4PM)).toBe('Tomorrow 12:00');
+    expect(scheduleText(at(44), FRIDAY_4PM)).toBe('Sun 17 Jan 12:00');
+  });
+});
+
+describe('reviews', () => {
+  it('shows stars and averages', () => {
+    expect(starsText(4)).toBe('★★★★☆');
+    expect(starsText(9)).toBe('★★★★★');
+    expect(averageStars([])).toBeNull();
+    expect(averageStars([5, 4, 3])).toBe(4);
   });
 });

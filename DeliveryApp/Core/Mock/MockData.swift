@@ -5,13 +5,17 @@ enum MockData {
     static let demoPassword = "demo-pass-1"
 
     static let customer = AppUser(id: "user-customer-1", role: .customer, name: "Ana Reyes", phone: "555-0101")
-    static let courier = AppUser(id: "user-courier-1", role: .courier, name: "Ben Cruz", phone: "555-0202")
+    static let courier = AppUser(id: "user-courier-1", role: .courier, name: "Ben Cruz", phone: "555-0202",
+                                 isApproved: true, isOnline: true)
+    /// A courier who has signed up but isn't approved yet.
+    static let newCourier = AppUser(id: "user-courier-2", role: .courier, name: "Dan Santos", phone: "555-0404")
     static let otherCustomer = AppUser(id: "user-customer-2", role: .customer, name: "Carla Lim", phone: "555-0303")
 
     static let accounts: [(email: String, password: String, user: AppUser)] = [
         ("customer@demo.test", demoPassword, customer),
         ("courier@demo.test", demoPassword, courier),
         ("carla@demo.test", demoPassword, otherCustomer),
+        ("newcourier@demo.test", demoPassword, newCourier),
     ]
 
     static let stores: [Store] = [

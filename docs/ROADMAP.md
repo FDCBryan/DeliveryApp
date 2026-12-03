@@ -102,7 +102,7 @@ The largest change: a third role.
 ## Phase 4 — Growth and courier tools
 
 **Ratings and reviews** (M)
-- **Data:** after delivery, the customer rates the store and the courier (1–5 stars and an optional comment) in `orders/{id}/rating`, written once.
+- **Data:** after delivery, the customer rates the store and the courier (1–5 stars and an optional comment), written once. Built as `reviews/{orderID}` instead of `orders/{id}/rating`, so the portal can list a store's reviews in one query.
 - **Portal:** lists reviews from the start.
 - **Averages:** come with the server foundation (Phase 6), which keeps them on the store and the courier for the store cards.
 

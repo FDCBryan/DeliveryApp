@@ -7,6 +7,7 @@ final class InMemoryOrderRepository: OrderRepository {
     private var orders: [String: Order]
     private var positions: [String: CourierPosition] = [:]
     private var chats: [String: [ChatMessage]] = [:]
+    private var reviews: [String: Review] = [:]
     private var observers: [UUID: () -> Void] = [:]
     private let now: () -> Date
     private let makeID: () -> String
@@ -23,10 +24,12 @@ final class InMemoryOrderRepository: OrderRepository {
 
     // MARK: Commands
 
-    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote, storeNote: String?) async throws -> Order {
+    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote,
+                    storeNote: String?, fulfillment: Fulfillment, scheduledFor: Date?) async throws -> Order {
         let order = try Order.new(
             id: makeID(), customer: customer, store: store, items: items,
-            deliveryAddress: deliveryAddress, quote: quote, storeNote: storeNote, now: now()
+            deliveryAddress: deliveryAddress, quote: quote, storeNote: storeNote,
+            fulfillment: fulfillment, scheduledFor: scheduledFor, now: now()
         )
         save(order)
         return order
@@ -72,6 +75,18 @@ final class InMemoryOrderRepository: OrderRepository {
         return ChatMessage(id: id, senderID: sender.id, senderName: sender.name, text: text, sentAt: now)
     }
 
+    func submitReview(_ review: Review) async throws {
+        guard let order = orders[review.orderID] else { throw OrderError.notFound }
+        guard order.customerID == review.customerID else { throw ReviewError.notAllowed }
+        guard order.status == .delivered else { throw ReviewError.notFinished }
+        guard reviews[review.orderID] == nil else { throw ReviewError.alreadyReviewed }
+        reviews[review.orderID] = review
+    }
+
+    func review(orderID: String) async throws -> Review? {
+        reviews[orderID]
+    }
+
     // MARK: Streams
 
     func courierPosition(orderID: String) -> AsyncThrowingStream<CourierPosition?, Error> {
@@ -88,6 +103,8 @@ final class InMemoryOrderRepository: OrderRepository {
         }
     }
 
+    /// Scheduled orders are filtered by time on screen (`Order.isDueForCouriers`), since
+    /// that changes without the order changing.
     func availableOrders() -> AsyncThrowingStream<[Order], Error> {
         stream { repo in
             repo.orders.values.filter(\.isOfferedToCouriers).sorted { $0.createdAt < $1.createdAt }

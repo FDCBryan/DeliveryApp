@@ -64,6 +64,21 @@ final class FirebaseAuthRepository: AuthRepository {
         currentUser = user
     }
 
+    func setOnline(_ isOnline: Bool) async throws {
+        guard var user = currentUser, user.role == .courier else { throw OrderError.notAllowed }
+        if isOnline, user.isApproved != true { throw OrderError.courierNotApproved }
+        try await users.document(user.id).updateData([FirestorePath.isOnline: isOnline])
+        user.isOnline = isOnline
+        currentUser = user
+    }
+
+    func refreshProfile() async throws -> AppUser {
+        guard let uid = auth.currentUser?.uid else { throw AuthError.profileMissing }
+        let user = try await loadProfile(uid: uid)
+        currentUser = user
+        return user
+    }
+
     private func loadProfile(uid: String) async throws -> AppUser {
         let snapshot = try await users.document(uid).getDocument()
         // Store owners sign up in the web portal; their accounts aren't for this app.

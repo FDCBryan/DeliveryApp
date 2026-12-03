@@ -47,8 +47,34 @@ final class InMemoryAuthRepository: AuthRepository {
     }
 
     func setFavoriteStores(_ storeIDs: [String]) async throws {
+        try update { $0.favoriteStoreIDs = storeIDs }
+    }
+
+    func setOnline(_ isOnline: Bool) async throws {
+        guard let user = currentUser, user.role == .courier else { throw OrderError.notAllowed }
+        if isOnline, user.isApproved != true { throw OrderError.courierNotApproved }
+        try update { $0.isOnline = isOnline }
+    }
+
+    func refreshProfile() async throws -> AppUser {
+        guard let user = currentUser else { throw AuthError.profileMissing }
+        let saved = accounts.values.first { $0.user.id == user.id }?.user ?? user
+        currentUser = saved
+        return saved
+    }
+
+    /// Stands in for an admin approving (or not) a courier in the web portal.
+    func setApproved(_ isApproved: Bool, userID: String) {
+        guard let key = accounts.first(where: { $0.value.user.id == userID })?.key else { return }
+        var user = accounts[key]!.user
+        user.isApproved = isApproved
+        if !isApproved { user.isOnline = false }
+        accounts[key] = Account(password: accounts[key]!.password, user: user)
+    }
+
+    private func update(_ change: (inout AppUser) -> Void) throws {
         guard var user = currentUser else { throw AuthError.profileMissing }
-        user.favoriteStoreIDs = storeIDs
+        change(&user)
         currentUser = user
         if let key = accounts.first(where: { $0.value.user.id == user.id })?.key {
             accounts[key] = Account(password: accounts[key]!.password, user: user)

@@ -8,6 +8,8 @@ import StoresPage from './pages/StoresPage';
 import StoreEditPage from './pages/StoreEditPage';
 import StoreOrdersPage from './pages/StoreOrdersPage';
 import DeliverySettingsPage from './pages/DeliverySettingsPage';
+import CouriersPage from './pages/CouriersPage';
+import ReviewsPage from './pages/ReviewsPage';
 
 function Gate() {
   const { user, role, ownedStores, loading } = useAuth();
@@ -22,6 +24,7 @@ function Gate() {
         <Route element={<Layout />}>
           <Route index element={<Navigate to={`/stores/${ownedStores[0].id}/orders`} replace />} />
           <Route path="stores/:storeID/orders" element={<StoreOrdersPage />} />
+          <Route path="stores/:storeID/reviews" element={<ReviewsPage />} />
           <Route path="stores/:storeID" element={<StoreEditPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
@@ -37,6 +40,9 @@ function Gate() {
         <Route path="stores/new" element={<StoreEditPage />} />
         <Route path="stores/:storeID" element={<StoreEditPage />} />
         <Route path="stores/:storeID/orders" element={<StoreOrdersPage />} />
+        <Route path="stores/:storeID/reviews" element={<ReviewsPage />} />
+        <Route path="couriers" element={<CouriersPage />} />
+        <Route path="reviews" element={<ReviewsPage />} />
         <Route path="delivery" element={<DeliverySettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

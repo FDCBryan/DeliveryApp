@@ -97,21 +97,60 @@ final class AppSession {
     }
 
     /// Places the cart as an order. The cart is cleared only if the order went through.
-    /// Rates are re-read first; if the fee is no longer `shownFee` the order isn't placed,
-    /// so the customer never pays a fee they didn't see.
-    func checkout(deliveryAddress: Address, shownFee: Int) async throws -> Order {
+    /// For delivery, rates are re-read first; if the fee is no longer `shownFee` the order isn't
+    /// placed, so the customer never pays a fee they didn't see. Pickup has no fee or address.
+    func checkout(_ fulfillment: Fulfillment = .delivery, deliveryAddress: Address?, shownFee: Int, scheduledFor: Date? = nil) async throws -> Order {
         guard let user, user.role == .customer else { throw OrderError.notAllowed }
         guard let store = cart.store, !cart.isEmpty else { throw OrderError.emptyOrder }
-        await refreshDeliverySettings()
-        let quote = try DeliveryPricing.quote(from: store, to: deliveryAddress, settings: deliverySettings)
-        guard quote.fee == shownFee else { throw DeliveryQuoteError.feeChanged }
+        let address: Address
+        let quote: DeliveryQuote
+        switch fulfillment {
+        case .pickup:
+            address = store.address
+            quote = DeliveryQuote(distanceKm: 0, fee: 0)
+        case .delivery:
+            guard let deliveryAddress else { throw OrderError.missingAddress }
+            await refreshDeliverySettings()
+            address = deliveryAddress
+            quote = try DeliveryPricing.quote(from: store, to: deliveryAddress, settings: deliverySettings)
+            guard quote.fee == shownFee else { throw DeliveryQuoteError.feeChanged }
+        }
         let order = try await orders.placeOrder(
-            customer: user, store: store, items: cart.orderItems, deliveryAddress: deliveryAddress, quote: quote,
-            storeNote: cart.storeNote
+            customer: user, store: store, items: cart.orderItems, deliveryAddress: address, quote: quote,
+            storeNote: cart.storeNote, fulfillment: fulfillment, scheduledFor: scheduledFor
         )
         cart.clear()
-        lastDeliveryAddress = deliveryAddress
+        if fulfillment == .delivery { lastDeliveryAddress = address }
         return order
+    }
+
+    /// Couriers go online or offline. The local copy changes first, so screens stop listening
+    /// for waiting orders before the rules would refuse them; it goes back if saving fails.
+    func setOnline(_ isOnline: Bool) async throws {
+        guard var user, user.role == .courier else { throw OrderError.notAllowed }
+        if isOnline, user.isApproved != true { throw OrderError.courierNotApproved }
+        let previous = user
+        user.isOnline = isOnline
+        self.user = user
+        do {
+            try await auth.setOnline(isOnline)
+        } catch {
+            if self.user?.id == previous.id { self.user = previous }
+            throw error
+        }
+    }
+
+    /// Re-reads the profile, e.g. after an admin approves this courier.
+    func refreshProfile() async throws {
+        user = try await auth.refreshProfile()
+    }
+
+    /// The customer rates a delivered or collected order.
+    func rate(_ order: Order, storeStars: Int, courierStars: Int?, comment: String) async throws -> Review {
+        guard let user else { throw ReviewError.notAllowed }
+        let review = try Review.new(for: order, by: user, storeStars: storeStars, courierStars: courierStars, comment: comment, now: Date())
+        try await orders.submitReview(review)
+        return review
     }
 
     func isFavorite(_ store: Store) -> Bool {

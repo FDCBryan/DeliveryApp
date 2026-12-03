@@ -71,6 +71,10 @@ struct OrderDetailView: View {
                 if order.isBeingTracked, !isCourierView, order.customerID == session.user?.id {
                     LiveTrackingMap(order: order)
                 }
+                if let scheduledFor = order.scheduledFor, order.status.isActive {
+                    Label("Scheduled for \(OrderSchedule.text(for: scheduledFor))", systemImage: "calendar.badge.clock")
+                        .font(.subheadline.weight(.semibold))
+                }
                 StatusTimeline(order: order)
                 if let sharingState, order.isBeingTracked {
                     SharingStatusRow(state: sharingState)
@@ -100,13 +104,15 @@ struct OrderDetailView: View {
                     LabeledContent("Note for the store", value: note)
                 }
                 LabeledContent("Subtotal", value: Money.format(order.subtotal))
-                LabeledContent {
-                    Text(Money.format(order.deliveryFee))
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Delivery fee")
-                        if let km = order.distanceKm {
-                            Text(DeliveryPricing.distanceText(km)).font(.caption).foregroundStyle(.secondary)
+                if !order.isPickup {
+                    LabeledContent {
+                        Text(Money.format(order.deliveryFee))
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Delivery fee")
+                            if let km = order.distanceKm {
+                                Text(DeliveryPricing.distanceText(km)).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -115,34 +121,48 @@ struct OrderDetailView: View {
                 }
             }
 
-            Section("Delivery") {
-                addressRow(title: "Pick up", detail: "\(order.storeName), \(order.storeAddress.line)", destination: order.storeAddress)
-                addressRow(title: "Drop off", detail: order.deliveryAddress.line, destination: order.deliveryAddress)
-                if let note = order.deliveryAddress.note {
-                    LabeledContent("Note", value: note)
+            if order.isPickup {
+                Section("Pickup") {
+                    addressRow(title: "Collect at", detail: "\(order.storeName), \(order.storeAddress.line)",
+                               destination: order.storeAddress, directions: true)
+                    LabeledContent("Payment", value: "Cash when you collect")
                 }
-                LabeledContent("Payment", value: "Cash on delivery")
+            } else {
+                Section("Delivery") {
+                    addressRow(title: "Pick up", detail: "\(order.storeName), \(order.storeAddress.line)", destination: order.storeAddress)
+                    addressRow(title: "Drop off", detail: order.deliveryAddress.line, destination: order.deliveryAddress)
+                    if let note = order.deliveryAddress.note {
+                        LabeledContent("Note", value: note)
+                    }
+                    LabeledContent("Payment", value: "Cash on delivery")
+                }
             }
 
-            Section("Contact") {
-                if isCourierView {
-                    if order.courierID == session.user?.id {
-                        contactRow(title: "Customer", name: order.customerName, phone: order.customerPhone)
+            if order.status == .delivered, order.customerID == session.user?.id {
+                ReviewSection(order: order)
+            }
+
+            if !order.isPickup {
+                Section("Contact") {
+                    if isCourierView {
+                        if order.courierID == session.user?.id {
+                            contactRow(title: "Customer", name: order.customerName, phone: order.customerPhone)
+                        } else {
+                            LabeledContent("Customer", value: "Shown after you accept")
+                        }
+                    } else if let courierName = order.courierName {
+                        contactRow(title: "Courier", name: courierName, phone: order.courierPhone)
                     } else {
-                        LabeledContent("Customer", value: "Shown after you accept")
+                        LabeledContent("Courier", value: order.status == .cancelled ? "None" : "Waiting for a courier…")
                     }
-                } else if let courierName = order.courierName {
-                    contactRow(title: "Courier", name: courierName, phone: order.courierPhone)
-                } else {
-                    LabeledContent("Courier", value: order.status == .cancelled ? "None" : "Waiting for a courier…")
-                }
-                if let user = session.user, order.courierID != nil, order.isParticipant(user.id) {
-                    NavigationLink {
-                        OrderChatView(order: order)
-                    } label: {
-                        Label(order.chatIsOpen ? "Message \(isCourierView ? "customer" : "courier")" : "Messages",
-                              systemImage: "bubble.left.and.bubble.right.fill")
-                            .foregroundStyle(Brand.red)
+                    if let user = session.user, order.courierID != nil, order.isParticipant(user.id) {
+                        NavigationLink {
+                            OrderChatView(order: order)
+                        } label: {
+                            Label(order.chatIsOpen ? "Message \(isCourierView ? "customer" : "courier")" : "Messages",
+                                  systemImage: "bubble.left.and.bubble.right.fill")
+                                .foregroundStyle(Brand.red)
+                        }
                     }
                 }
             }
@@ -316,7 +336,7 @@ extension OrderDetailView {
 
     /// Title and address stacked on the left, a directions button on the right for couriers.
     /// (A LabeledContent with a trailing Link rendered rows hundreds of points tall in a List.)
-    private func addressRow(title: String, detail: String, destination: Address) -> some View {
+    private func addressRow(title: String, detail: String, destination: Address, directions: Bool = false) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -325,7 +345,7 @@ extension OrderDetailView {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            if isCourierView, let url = Self.mapsURL(for: destination) {
+            if isCourierView || directions, let url = Self.mapsURL(for: destination) {
                 Link(destination: url) {
                     Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
                         .font(.title2)

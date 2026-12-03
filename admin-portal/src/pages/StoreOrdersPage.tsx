@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getStore, rejectOrder, setStoreFlag, setStoreStatus, watchStoreOrders } from '../lib/data';
+import { getStore, markCollected, rejectOrder, setStoreFlag, setStoreStatus, watchStoreOrders } from '../lib/data';
 import { describeDay, isWithinHours, manilaWeekdayAndMinute } from '../lib/hours';
 import { formatMoney } from '../lib/money';
 import { itemSummary, optionsText } from '../lib/options';
-import { groupStoreOrders, storeActions, storeOrderLabel, type StoreAction } from '../lib/storeOrders';
+import { ACTION_LABELS, groupStoreOrders, scheduleText, storeActions, storeOrderLabel, type StoreAction } from '../lib/storeOrders';
 import { useAuth } from '../lib/auth';
 import type { Order, Store } from '../lib/types';
 
-/** A store's orders, live: confirm or decline new ones, then mark them ready for the courier. */
+/**
+ * A store's orders, live: confirm or decline new ones, mark them ready for the courier, and
+ * mark pickup orders collected.
+ */
 export default function StoreOrdersPage() {
   const { storeID = '' } = useParams();
   const { role } = useAuth();
@@ -30,6 +33,7 @@ export default function StoreOrdersPage() {
     setError(null);
     try {
       if (action === 'reject') await rejectOrder(order.id);
+      else if (action === 'collected') await markCollected(order.id);
       else await setStoreStatus(order.id, action === 'confirm' ? 'preparing' : 'ready');
     } catch (e) {
       setError((e as Error).message);
@@ -61,6 +65,12 @@ export default function StoreOrdersPage() {
         <b>{order.customerName}</b>
         <span className="muted">{order.createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
       </div>
+      {(order.fulfillment === 'pickup' || order.scheduledFor) && (
+        <div className="row" style={{ gap: 6, marginTop: 4 }}>
+          {order.fulfillment === 'pickup' && <span className="badge pickup">Pickup</span>}
+          {order.scheduledFor && <span className="badge scheduled">For {scheduleText(order.scheduledFor)}</span>}
+        </div>
+      )}
       <ul className="items">
         {order.items.map((item, index) => (
           <li key={index}>
@@ -84,7 +94,7 @@ export default function StoreOrdersPage() {
               disabled={working === order.id}
               onClick={() => act(order, action)}
             >
-              {action === 'confirm' ? 'Confirm' : action === 'reject' ? 'Decline' : 'Mark ready'}
+              {ACTION_LABELS[action]}
             </button>
           ))}
         </div>
@@ -125,7 +135,7 @@ export default function StoreOrdersPage() {
           <div className="columns">
             {column('New', groups.incoming, 'No new orders. They appear here the moment a customer orders.')}
             {column('Preparing', groups.preparing, 'Nothing being prepared.')}
-            {column('Ready for pickup', groups.ready, 'Nothing waiting for a courier.')}
+            {column('Ready for pickup', groups.ready, 'Nothing waiting for a courier or customer.')}
           </div>
           <div className="card">
             <h2>Other orders</h2>
