@@ -103,3 +103,14 @@ code { background: #f0f0f3; padding: 1px 5px; border-radius: 5px; font-size: 13p
 .location-map { height: 320px; border-radius: 12px; border: 1px solid var(--line); margin: 4px 0 6px; z-index: 0; }
 .store-pin { background: var(--red); border: 3px solid white; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 .error-text { color: var(--red); font-weight: 600; }
+
+/* Store owners */
+.sidebar .nav-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.sidebar .nav-heading { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; opacity: .8; padding: 0 12px; }
+.order-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+.order-card.new { border-color: var(--yellow); background: var(--yellow-soft); }
+.order-card .items { margin: 8px 0; padding-left: 18px; }
+.columns { display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); align-items: start; }
+@media (max-width: 1100px) { .columns { grid-template-columns: 1fr; } }
+.hours td { padding: 6px 8px; }
+.hours input[type=time] { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }

@@ -75,6 +75,36 @@ service cloud.firestore {
       return !('courierID' in data) || data.courierID == null;
     }
 
+    // ── Store owners ─────────────────────────────────────────────────────
+    function storeDocPath(storeId) {
+      return /databases/$(database)/documents/stores/$(storeId);
+    }
+
+    // Owners are listed on the store (ownerIDs), which only admins can change.
+    function ownsStoreData(store) {
+      return signedIn() && store.get('ownerIDs', []).hasAny([request.auth.uid]);
+    }
+
+    function ownsStore(storeId) {
+      return exists(storeDocPath(storeId)) && ownsStoreData(get(storeDocPath(storeId)).data);
+    }
+
+    // ── Store hours (copy of DeliveryApp/Core/Models/WeeklyHours.swift) ──
+    // hours: { "1": [{open, close}, …], …, "7": […] }: ISO weekday (1 = Monday) →
+    // up to two ranges in minutes after midnight, Manila time (UTC+8, no daylight saving).
+    // A store without hours is open whenever isOpen is true.
+    function openInHours(hours, t) {
+      let day = hours.get(string(t.dayOfWeek()), []);
+      let m = t.hours() * 60 + t.minutes();
+      return (day.size() > 0 && day[0].open <= m && m < day[0].close)
+        || (day.size() > 1 && day[1].open <= m && m < day[1].close);
+    }
+
+    function openNow(store) {
+      return store.isOpen == true
+        && (store.get('hours', null) == null || openInHours(store.hours, request.time + duration.value(8, 'h')));
+    }
+
     // ── Admins ───────────────────────────────────────────────────────────
     match /admins/{adminId} {
       // Lets the web portal check "am I an admin?"; no one can write here.
@@ -89,7 +119,7 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == userId
         && request.resource.data.keys().hasOnly(['id', 'role', 'name', 'phone'])
         && request.resource.data.id == userId
-        && request.resource.data.role in ['customer', 'courier']
+        && request.resource.data.role in ['customer', 'courier', 'storeOwner']
         && request.resource.data.name is string && request.resource.data.name.size() > 0
         && request.resource.data.phone is string && request.resource.data.phone.size() > 0;
 
@@ -116,26 +146,34 @@ service cloud.firestore {
     }
 
     // ── Stores and menus ─────────────────────────────────────────────────
-    // Read by everyone signed in; written only by admins (web portal).
-    // Store owners editing their own store come in step 2.
+    // Read by everyone signed in. Admins write any store; a store's owners edit their
+    // own store's details, hours, logo and menu, but not who owns it or whether it's featured.
     match /stores/{storeId} {
+      function validStore(data) {
+        return data.id == storeId
+          && data.name is string && data.name.size() > 0
+          // Fees are priced from the store's pin, so an open store must have one.
+          && (data.isOpen == false || hasPin(data.address))
+          && data.deliveryMinutes is int && data.deliveryMinutes >= 5 && data.deliveryMinutes <= 180
+          && (data.get('hours', null) == null || data.hours is map)
+          && (data.get('ownerIDs', null) == null || data.ownerIDs is list);
+      }
+
       allow read: if signedIn();
-      allow create, update: if isAdmin()
-        && request.resource.data.id == storeId
-        && request.resource.data.name is string && request.resource.data.name.size() > 0
-        // Fees are priced from the store's pin, so an open store must have one.
-        && (request.resource.data.isOpen == false || hasPin(request.resource.data.address))
-        && request.resource.data.deliveryMinutes is int
-        && request.resource.data.deliveryMinutes >= 5 && request.resource.data.deliveryMinutes <= 180;
+      allow create: if isAdmin() && validStore(request.resource.data);
+      allow update: if validStore(request.resource.data) && (
+        isAdmin()
+        || (ownsStoreData(resource.data)
+          && changedOnly(['name', 'tagline', 'cuisine', 'address', 'isOpen', 'deliveryMinutes', 'hours', 'logoVersion'])));
       allow delete: if isAdmin();
 
       match /menu/{itemId} {
         allow read: if signedIn();
-        allow create, update: if isAdmin()
+        allow create, update: if (isAdmin() || ownsStore(storeId))
           && request.resource.data.id == itemId
           && request.resource.data.storeID == storeId
           && request.resource.data.price is int && request.resource.data.price >= 0;
-        allow delete: if isAdmin();
+        allow delete: if isAdmin() || ownsStore(storeId);
       }
     }
 
@@ -144,11 +182,11 @@ service cloud.firestore {
     // store list stays light. Free-plan alternative to Cloud Storage.
     match /storeLogos/{storeId} {
       allow read: if signedIn();
-      allow write: if isAdmin()
+      allow write: if (isAdmin() || ownsStore(storeId))
         && request.resource.data.image is bytes
         && request.resource.data.image.size() <= 200 * 1024
         && request.resource.data.contentType in ['image/jpeg', 'image/png'];
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || ownsStore(storeId);
     }
 
     // ── Orders ───────────────────────────────────────────────────────────
@@ -157,38 +195,71 @@ service cloud.firestore {
         return /databases/$(database)/documents/stores/$(request.resource.data.storeID);
       }
 
-      // placed → accepted, by any courier, claiming it for themselves.
+      // storeStatus tracks the kitchen at stores with owners: new → preparing → ready,
+      // or new → rejected. It's null (missing) at stores without owners, where the
+      // courier flow runs as before.
+      function storeStatus(data) {
+        return data.get('storeStatus', null);
+      }
+
+      // placed → accepted, by any courier, claiming it for themselves, once the store
+      // (if it has owners) has confirmed it.
       function accepting() {
         return hasRole('courier')
           && resource.data.status == 'placed' && unassigned(resource.data)
+          && storeStatus(resource.data) in [null, 'preparing', 'ready']
           && request.resource.data.status == 'accepted'
           && request.resource.data.courierID == request.auth.uid
           && changedOnly(['status', 'courierID', 'courierName', 'courierPhone', 'updatedAt']);
       }
 
-      // accepted → pickedUp → delivered, only by the assigned courier.
+      // accepted → pickedUp → delivered, only by the assigned courier. Picking up
+      // waits for the store to mark the order ready.
       function advancing(from, to) {
         return resource.data.get('courierID', null) == request.auth.uid
           && resource.data.status == from
+          && (to != 'pickedUp' || storeStatus(resource.data) in [null, 'ready'])
           && request.resource.data.status == to
           && changedOnly(['status', 'updatedAt']);
       }
 
-      // placed → cancelled, only by the customer who placed it.
+      // placed → cancelled, only by the customer who placed it, before the store starts on it.
       function cancelling() {
         return resource.data.customerID == request.auth.uid
           && resource.data.status == 'placed'
+          && storeStatus(resource.data) in [null, 'new']
           && request.resource.data.status == 'cancelled'
           && changedOnly(['status', 'updatedAt']);
       }
 
+      // The store's owner: new → preparing (confirm), preparing → ready, or new → rejected
+      // (which also cancels the order). Only before a courier could have taken it, for rejecting.
+      function storeMoving(from, to) {
+        return ownsStore(resource.data.storeID)
+          && resource.data.status in ['placed', 'accepted']
+          && storeStatus(resource.data) == from
+          && request.resource.data.get('storeStatus', null) == to
+          && request.resource.data.status == resource.data.status
+          && changedOnly(['storeStatus', 'updatedAt']);
+      }
+
+      function storeRejecting() {
+        return ownsStore(resource.data.storeID)
+          && resource.data.status == 'placed'
+          && storeStatus(resource.data) == 'new'
+          && request.resource.data.get('storeStatus', null) == 'rejected'
+          && request.resource.data.status == 'cancelled'
+          && changedOnly(['status', 'storeStatus', 'updatedAt']);
+      }
+
       // Customer: own orders. Courier: orders assigned to them, plus any order
-      // still waiting for a courier (the Available list).
+      // still waiting for a courier (the Available list). Store owner: their store's orders.
       allow read: if signedIn() && (
         isAdmin()
         || resource.data.customerID == request.auth.uid
         || resource.data.get('courierID', null) == request.auth.uid
-        || (hasRole('courier') && resource.data.status == 'placed'));
+        || (hasRole('courier') && resource.data.status == 'placed')
+        || ownsStore(resource.data.storeID));
 
       // NOTE: rules can't add up the item lines, so the subtotal itself is not
       // re-checked here. A Cloud Function should recompute prices (docs/FIREBASE.md, "Known gaps").
@@ -199,7 +270,10 @@ service cloud.firestore {
         && unassigned(request.resource.data)
         && request.resource.data.items.size() > 0
         && exists(storePath())
-        && get(storePath()).data.isOpen == true
+        && openNow(get(storePath()).data)
+        // A store with owners confirms each order first; others skip that step.
+        && storeStatus(request.resource.data)
+          == (get(storePath()).data.get('ownerIDs', []).size() > 0 ? 'new' : null)
         && feeMatchesDistance(request.resource.data, get(storePath()).data)
         && request.resource.data.total == request.resource.data.subtotal + request.resource.data.deliveryFee;
 
@@ -207,7 +281,10 @@ service cloud.firestore {
         accepting()
         || advancing('accepted', 'pickedUp')
         || advancing('pickedUp', 'delivered')
-        || cancelling());
+        || cancelling()
+        || storeMoving('new', 'preparing')
+        || storeMoving('preparing', 'ready')
+        || storeRejecting());
 
       allow delete: if false;
     }

@@ -14,6 +14,8 @@ How DeliveryApp is built. For what's done and what's next, see [STATUS.md](STATU
 | Money | `Int` in minor units (centavos), shown as Philippine pesos (`₱1,234.50`, locale `en_PH`) | No floating-point rounding |
 | Orders | One store per order (marketplace model) | Simpler cart, pickup and pricing |
 | Admin | A separate web portal, with admins listed in `admins/{uid}` | Stores and menus are managed outside the phone app |
+| Store owners | Run their store in the same web portal, once an admin links them (`stores/{id}.ownerIDs`) | Works on a counter tablet or laptop; no third app to ship |
+| Store's part of an order | A separate `storeStatus` field (`new → preparing → ready`), not more `OrderStatus` cases | Courier pickup and kitchen work happen in either order; stores without owners skip it, so existing orders and couriers' flow are unchanged |
 
 ## Code layout
 
@@ -23,7 +25,7 @@ DeliveryApp/
 ├─ App/                   AppSession (user, cart, delivery rates, checkout), RootView (role routing)
 ├─ Core/
 │  ├─ Models/             AppUser, Store, MenuItem/MenuSection, Order/OrderItem, OrderStatus, Address,
-│  │                      Cart, Money, DeliveryPricing, StoreDraft
+│  │                      Cart, Money, DeliveryPricing, StoreDraft, WeeklyHours (opening hours), StoreStatus
 │  ├─ Repositories/       AuthRepository, StoreRepository, OrderRepository (the only way to reach data)
 │  ├─ Firebase/           Firestore implementations, FirestoreCoding, FirebaseBackend
 │  └─ Mock/               In-memory implementations and MockData (sample stores, menus, accounts, orders)
@@ -35,9 +37,10 @@ DeliveryApp/
    ├─ UI/                 Order screen (both roles), store logo, brand colors, profile, error views
    └─ Location/           CurrentLocation (one-shot GPS fix with permission request)
 admin-portal/src/
-├─ pages/                 Dashboard, Stores, StoreEdit, DeliverySettings, Login, NotAdmin, Setup
-├─ components/            Layout, MenuEditor, StoreLogo, LocationPicker (Leaflet map)
-└─ lib/                   firebase, auth, data, types, money, delivery, image, stats, storeForm
+├─ pages/                 Dashboard, Stores, StoreEdit, StoreOrders, DeliverySettings, Login, Pending, Setup
+├─ components/            Layout, MenuEditor, StoreLogo, LocationPicker (Leaflet map), HoursEditor, OwnersEditor
+└─ lib/                   firebase, auth, data, types, money, delivery, image, stats, storeForm, hours, storeOrders
+firebase/rules-tests/     Security-rules tests (Vitest + @firebase/rules-unit-testing, against the emulator)
 ```
 
 ### Choosing the backend
@@ -82,6 +85,12 @@ struct Store {                   // stores/{storeID}
     var deliveryMinutes: Int     // shown as a range, e.g. "25–35 min"
     var tagline: String
     var isFeatured: Bool         // "Popular near you"
+    var ownerIDs: [String]?      // store-owner accounts that run it; set by admins
+    var hours: WeeklyHours?      // nil = open whenever isOpen is on
+}
+
+struct WeeklyHours {             // stored as { "1": [{open, close}], …, "7": [] }
+    var days: [Int: [Range]]     // ISO weekday (1 = Monday) → up to 2 ranges, minutes after midnight, Manila time
 }
 
 struct MenuItem {                // stores/{storeID}/menu/{itemID}
@@ -116,6 +125,7 @@ struct Order {                   // orders/{orderID}
     var distanceKm: Double?      // straight-line store → customer pin
     let deliveryAddress: Address
     var status: OrderStatus
+    var storeStatus: StoreStatus? // new → preparing → ready, or rejected; nil at stores without owners
     let createdAt: Date
     var updatedAt: Date
 }
@@ -139,12 +149,25 @@ placed ──(courier accepts)──▶ accepted ──(picked up at store)─�
 - **One set of rules:** allowed moves live in `OrderStatus` and in `Order.accepted(by:at:)` / `Order.moved(to:by:at:)`. Both backends use them, and the security rules enforce the same table.
 - **Accepting is a Firestore transaction.** It re-reads the order and the courier's `users/{uid}.activeOrderID`, then writes both. If two couriers tap Accept together, exactly one wins; the other sees "Another courier already took this order". A courier can hold only one active delivery.
 - **Updates write only the changed fields** (`updateData`). Re-saving the whole order shifted `createdAt` by a microsecond through `Date`, and the rules then refused the write.
-- **Store-owner statuses:** when the store-owner role arrives, `preparing` and `readyForPickup` slot in between `placed` and `pickedUp`.
+### The store's steps
+
+At a store with owners, each order also has a `storeStatus`, moved by the owners in the web portal:
+
+```text
+new ──(store confirms)──▶ preparing ──(food done)──▶ ready
+ │
+ └──(store declines)──▶ rejected   (also sets status to cancelled)
+```
+
+- **Couriers wait for the store:** an order is offered to couriers (`Order.isOfferedToCouriers`) only once the store has confirmed it. The courier may be assigned before or after the food is ready, but **Picked up** waits for `ready`.
+- **Cancelling:** the customer can cancel only until the store confirms. The store can decline only while the order is new, which is before any courier could have taken it.
+- **Stores without owners** have no `storeStatus`, and their orders work exactly as above.
+- **Opening hours:** a store with `hours` takes orders only inside them, checked by the app at checkout and by the rules (`openNow`). The open switch still closes it at any time.
 
 ## Firestore layout
 
 ```text
-users/{uid}                      AppUser (+ activeOrderID)
+users/{uid}                      AppUser (+ activeOrderID); role storeOwner for portal-only store accounts
 admins/{uid}                     empty document: this user may use the admin portal
 stores/{storeID}                 Store
 stores/{storeID}/menu/{itemID}   MenuItem
@@ -160,8 +183,10 @@ orders/{orderID}                 Order
 | Order tracking | live listener on `orders/{id}` |
 | Courier — Available | `orders` where `status == "placed"`, oldest first (live) |
 | Courier — Active and History | `orders` where `courierID == uid`, by `updatedAt` (live) |
+| Portal — a store's orders | `orders` where `storeID == id`, newest first (live) |
+| Portal — owner's stores | `stores` where `ownerIDs` array-contains uid |
 
-The three combined filter-and-sort queries have composite indexes in `firebase/firestore.indexes.json`.
+The four combined filter-and-sort queries have composite indexes in `firebase/firestore.indexes.json`. The Available list also drops orders still waiting for their store; that filter runs in the app, so it needs no extra index.
 
 ## Security rules
 
@@ -169,15 +194,16 @@ The three combined filter-and-sort queries have composite indexes in `firebase/f
 
 | Collection | Read | Write |
 |---|---|---|
-| `users/{uid}` | the user, or an admin | create once with role `customer` or `courier`; the role can't change later |
+| `users/{uid}` | the user, or an admin | create once with role `customer`, `courier` or `storeOwner`; the role can't change later |
 | `admins/{uid}` | the user themselves | nobody (added in the Firebase console) |
-| `stores`, `menu`, `storeLogos` | anyone signed in | admins only, with field checks; an open store must have a pin; logos must be JPEG/PNG ≤ 200 KB |
+| `stores`, `menu`, `storeLogos` | anyone signed in | admins, with field checks; an open store must have a pin; logos must be JPEG/PNG ≤ 200 KB. A store's owners may edit its details, hours, open switch, logo and menu, but not `ownerIDs` or `isFeatured` |
 | `config/delivery` | anyone signed in | admins only, with valid ranges |
-| `orders/{id}` | its customer, its courier, any courier while it's `placed`, admins | see below |
+| `orders/{id}` | its customer, its courier, any courier while it's `placed`, its store's owners, admins | see below |
 
 **Orders:**
-- **Create:** by a customer, for an open store. The fee and distance must match the store and customer pins at the current rates, and the total must equal subtotal + fee.
-- **Update:** only the moves in the lifecycle above, by the right person, changing only `status`, `updatedAt` and, on accept, the courier fields.
+- **Create:** by a customer, for a store that is open now (switch on and within its hours). The fee and distance must match the store and customer pins at the current rates, and the total must equal subtotal + fee. `storeStatus` must be `new` if the store has owners, and absent otherwise.
+- **Update:** only the moves in the lifecycle above, by the right person, changing only `status`, `updatedAt` and, on accept, the courier fields. Store owners change only `storeStatus` and `updatedAt` (and `status`, when declining).
+- **Tests:** `firebase/rules-tests` covers every rule above; see [FIREBASE.md](FIREBASE.md#rules-tests).
 
 ## Delivery pricing
 
@@ -202,7 +228,7 @@ The three combined filter-and-sort queries have composite indexes in `firebase/f
 - **Storage:** logos are stored in Firestore as bytes (`storeLogos/{storeID}`), not in Cloud Storage, so the project stays on the free plan.
 - **Portal:** it crops a picked image to a 256 × 256 square and saves it as a JPEG of at most 200 KB. It then sets the store's `logoVersion`.
 - **App:** it loads a logo once per `logoVersion`. A store without a logo shows a badge with its initials on its own color.
-- **Store owners (later):** `StoreDraft` holds the rules a store created by its owner must meet: a JPEG/PNG logo of 2 MB or less (checked from the file's bytes), name, cuisine, address, a map pin, and a delivery time of 5–180 minutes.
+- **Store owners:** they upload logos the same way, in the portal. `StoreDraft` holds the rules a store created by its owner must meet (owners can't create stores yet): a JPEG/PNG logo of 2 MB or less (checked from the file's bytes), name, cuisine, address, a map pin, and a delivery time of 5–180 minutes.
 
 ## Testing
 
@@ -210,7 +236,8 @@ The three combined filter-and-sort queries have composite indexes in `firebase/f
   - order rules, including two couriers racing to accept
   - cart and checkout
   - delivery pricing, peso formatting and Firestore coding
+  - the store's steps and opening hours
   - one full customer → courier run
-- **Portal:** Vitest tests for money, pricing, logos, dashboard sums and the store form.
-- **Rules:** checked by hand against the emulator, with Node scripts using the Firebase JS SDK. Automated `@firebase/rules-unit-testing` tests are still to do.
+- **Portal:** Vitest tests for money, pricing, logos, dashboard sums, the store form, opening hours and the store's order queues.
+- **Rules:** `firebase/rules-tests`, Vitest with `@firebase/rules-unit-testing` against the emulator. They cover pricing, the order lifecycle, the store's steps, opening hours, owners and admins.
 - **End to end:** two simulators, a customer and a courier, against the emulator or the live project.

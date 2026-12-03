@@ -1,6 +1,6 @@
 # Admin portal
 
-A web app in [`admin-portal/`](../admin-portal) for running DeliveryApp's stores. It talks straight to Firestore with the Firebase JS SDK and has no server of its own. It's live at **https://deliveryapp-acec8.web.app**.
+A web app in [`admin-portal/`](../admin-portal) for running DeliveryApp's stores, used by admins and by store owners. It talks straight to Firestore with the Firebase JS SDK and has no server of its own. It's live at **https://deliveryapp-acec8.web.app**.
 
 ## What it does
 
@@ -10,6 +10,17 @@ A web app in [`admin-portal/`](../admin-portal) for running DeliveryApp's stores
 | **Stores** | All stores, with open/closed and featured toggles. Flags any store whose location isn't set. |
 | **Store editor** | Name, cuisine, tagline and address. Also a **map** to pin the store's location (click, or drag the pin), the delivery time, the logo, and the **menu** (items, prices, categories, popular and available flags, order). |
 | **Delivery fees** | Base fee, the distance it covers, the price per km after that, and the maximum distance, with a preview of what customers pay. These rates apply to every store. |
+| **Opening hours** | On the store editor: per day, closed or one or two time ranges (Manila time). Outside them the app shows "Closed · Opens at 10:00" and orders are refused. Leave hours off to use only the open switch. |
+| **Store owners** | On the store editor (admins): link the store-owner accounts that run it. |
+| **Orders** (per store) | Live orders in three queues: **New** (Confirm or Decline), **Preparing** (Mark ready) and **Ready for pickup**, plus a switch to stop taking orders. |
+
+### For store owners
+
+1. **Sign up:** on the sign-in page, choose **Create a store account** and enter your name, phone, email and a password.
+2. **Wait to be linked:** the portal says "Waiting for your store" until an admin links your account to your store.
+3. **Run the store:** you then land on your store's **Orders**. You can also edit its details, hours, logo and menu under **Store and menu**. You can't feature the store, delete it or change its owners.
+
+**How orders work once a store has owners:** a new order waits in **New** for you to confirm it. Couriers only see it after you confirm. Then **Mark ready** when the food is done; the courier can't mark it picked up before that. Declining a new order cancels it. The customer can cancel only until you confirm.
 
 How fees and logos work behind the scenes: [ARCHITECTURE.md](ARCHITECTURE.md#delivery-pricing).
 
@@ -21,8 +32,9 @@ Things to know:
 
 ## Who can use it
 
-- **Admins only:** an admin is a user listed in `admins/{uid}`; see [FIREBASE.md](FIREBASE.md#admins).
-- **Anyone else:** can open the site, and even create an account, but then only sees "Not an admin yet". The rules block everything else.
+- **Admins:** users listed in `admins/{uid}`; see [FIREBASE.md](FIREBASE.md#admins). They manage every store.
+- **Store owners:** store accounts an admin has linked to a store; they manage only that store.
+- **Anyone else:** can open the site and create a store account, but then only sees "Waiting for your store". The rules block everything else.
 - **Not indexed:** the page asks search engines not to list it.
 
 ## Run it locally
@@ -33,7 +45,7 @@ Against the **emulator** (no config needed), with the emulator running as in [FI
 cd admin-portal && npm install && npm run dev:emulator
 ```
 
-To make yourself an admin in the emulator, create an account in the portal and copy the UID it shows. Then run this, which bypasses the rules with the emulator's `owner` token:
+To make yourself an admin in the emulator, create an account in the portal and copy the account ID it shows. Then run this, which bypasses the rules with the emulator's `owner` token:
 
 ```bash
 curl -X PATCH -H 'Authorization: Bearer owner' -H 'Content-Type: application/json' -d '{"fields":{}}' "http://127.0.0.1:8080/v1/projects/demo-deliveryapp/databases/(default)/documents/admins/<UID>"
@@ -65,10 +77,10 @@ cd admin-portal && npm test
 cd admin-portal && npm run build
 ```
 
-The first runs the tests (money, delivery pricing, logo sizing, dashboard sums, store form); the second runs the type check and the production build.
+The first runs the tests (money, delivery pricing, logo sizing, dashboard sums, store form, opening hours, store order queues); the second runs the type check and the production build.
 
 ## Not done yet
 
-- **Store owners:** self sign-up with admin approval.
-- **Orders:** the portal only shows them; it can't cancel or reassign them.
-- **Rules tests:** none are automated yet.
+- **New stores by owners:** owners run an existing store; only admins create stores.
+- **Orders for admins:** admins can view a store's orders but not move them; only the store's owners can, and nobody can reassign a courier.
+- **Alerts:** no sound or notification for a new order yet; keep the Orders page open.

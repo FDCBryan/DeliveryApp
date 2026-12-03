@@ -4,8 +4,9 @@ A food-delivery app for iPhone with two roles in one app:
 
 - **Customers** browse stores, order from one store at a time, pin where to deliver, pay cash on delivery and follow the order live.
 - **Couriers** see waiting orders from every store, accept one, pick it up and deliver it.
+- **Store owners** confirm each order and mark it ready, in the web portal.
 
-Stores, menus, logos and delivery rates are managed in a small **admin web portal**. Prices are in Philippine pesos, and delivery fees depend on the distance from the store.
+Stores, menus, logos, opening hours and delivery rates are managed in a small **web portal**, by admins and by store owners. Prices are in Philippine pesos, and delivery fees depend on the distance from the store.
 
 | Part | Built with | Where |
 |---|---|---|
@@ -32,7 +33,7 @@ Open `DeliveryApp.xcodeproj` in Xcode 27 and run the **DeliveryApp** scheme. The
 xcodebuild test -project DeliveryApp.xcodeproj -scheme DeliveryApp -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled NO
 ```
 
-The portal has its own tests: `cd admin-portal && npm test`.
+The portal has its own tests: `cd admin-portal && npm test`. The security rules do too: `cd firebase/rules-tests && npm test` (it starts the emulator itself).
 
 ## Docs
 
@@ -50,7 +51,7 @@ The portal has its own tests: `cd admin-portal && npm test`.
 DeliveryApp/            iOS app (App, Core/{Models,Repositories,Firebase,Mock}, Features/{Auth,Customer,Courier}, Shared/{UI,Location})
 DeliveryAppTests/       Unit tests (Swift Testing)
 admin-portal/           Admin web app (src/pages, src/lib, test)
-firebase/               firestore.rules, firestore.indexes.json, seed-data.json
+firebase/               firestore.rules, firestore.indexes.json, seed-data.json, rules-tests/
 scripts/firebase/       Emulator seed script and seed-data exporter
 docs/                   The docs above
 firebase.json           Emulator, rules, indexes and Hosting config (.firebaserc: default = emulator, prod = deliveryapp-acec8)

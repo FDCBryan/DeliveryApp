@@ -159,6 +159,13 @@ struct CartView: View {
             }
             .monospacedDigit()
 
+            if let closed = storeClosedText {
+                Section {
+                    Label("\(closed). You can order once the store opens.", systemImage: "moon.zzz.fill")
+                        .foregroundStyle(Brand.red)
+                }
+            }
+
             if let errorMessage {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
@@ -297,7 +304,12 @@ struct CartView: View {
     }
 
     private var canPlace: Bool {
-        !isPlacing && !trimmedAddress.isEmpty && !session.cart.isEmpty && fee != nil
+        !isPlacing && !trimmedAddress.isEmpty && !session.cart.isEmpty && fee != nil && storeClosedText == nil
+    }
+
+    /// Set while the cart's store is outside its opening hours (or switched off).
+    private var storeClosedText: String? {
+        session.cart.store?.closedText(at: .now)
     }
 
     private func placeOrder() {

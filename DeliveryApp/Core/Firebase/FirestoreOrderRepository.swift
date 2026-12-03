@@ -50,8 +50,12 @@ final class FirestoreOrderRepository: OrderRepository {
         listen(orders.whereField("customerID", isEqualTo: customerID).order(by: "createdAt", descending: true))
     }
 
+    /// Placed orders, minus those still waiting for their store to confirm. That last part is
+    /// filtered here rather than in the query, so it needs no extra index (and the rules let
+    /// couriers read every placed order anyway).
     func availableOrders() -> AsyncThrowingStream<[Order], Error> {
-        listen(orders.whereField("status", isEqualTo: OrderStatus.placed.rawValue).order(by: "createdAt"))
+        listen(orders.whereField("status", isEqualTo: OrderStatus.placed.rawValue).order(by: "createdAt"),
+               keeping: \.isOfferedToCouriers)
     }
 
     func courierOrders(courierID: String) -> AsyncThrowingStream<[Order], Error> {
@@ -76,7 +80,7 @@ final class FirestoreOrderRepository: OrderRepository {
 
     // MARK: Private
 
-    private func listen(_ query: Query) -> AsyncThrowingStream<[Order], Error> {
+    private func listen(_ query: Query, keeping isIncluded: @escaping @Sendable (Order) -> Bool = { _ in true }) -> AsyncThrowingStream<[Order], Error> {
         AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let registration = query.addSnapshotListener { snapshot, error in
                 // Firestore stops a listener after an error, so end the stream and let the
@@ -87,7 +91,7 @@ final class FirestoreOrderRepository: OrderRepository {
                     return
                 }
                 guard let snapshot else { return }
-                continuation.yield(FirestoreCoding.decodeAll(Order.self, from: snapshot.documents))
+                continuation.yield(FirestoreCoding.decodeAll(Order.self, from: snapshot.documents).filter(isIncluded))
             }
             let handle = ListenerHandle(registration)
             continuation.onTermination = { _ in handle.remove() }

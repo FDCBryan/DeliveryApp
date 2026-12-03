@@ -73,6 +73,7 @@ nonisolated enum AuthError: Error, Equatable, LocalizedError {
     case missingField(String)
     case weakPassword
     case profileMissing
+    case storeAccount
     case network
 
     var errorDescription: String? {
@@ -82,6 +83,7 @@ nonisolated enum AuthError: Error, Equatable, LocalizedError {
         case let .missingField(name): "Enter your \(name)."
         case .weakPassword: "Use a password of at least 8 characters."
         case .profileMissing: "This account isn't set up. Sign up again or contact support."
+        case .storeAccount: "This is a store account. Manage your store and its orders in the DeliveryApp web portal."
         case .network: "Can't reach the server. Check your connection and try again."
         }
     }

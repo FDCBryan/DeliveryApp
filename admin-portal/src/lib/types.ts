@@ -8,6 +8,15 @@ export type Address = {
   longitude?: number;
 };
 
+/** Minutes after midnight, Manila time. close is after open, at most 1440 (midnight). */
+export type HoursRange = { open: number; close: number };
+
+/**
+ * ISO weekday "1" (Monday) … "7" (Sunday) → up to two ranges. A missing or empty day is
+ * closed. Same shape as the app's WeeklyHours and the rules' openInHours().
+ */
+export type WeeklyHours = Record<string, HoursRange[]>;
+
 export type Store = {
   id: string;
   name: string;
@@ -19,6 +28,10 @@ export type Store = {
   isFeatured: boolean;
   /** Set when storeLogos/{id} holds a logo; bumped on every change. */
   logoVersion?: number;
+  /** Store-owner accounts that run this store; only admins change it. */
+  ownerIDs?: string[];
+  /** Opening hours; missing or null means open whenever isOpen is on. */
+  hours?: WeeklyHours | null;
   imageURL?: string;
   logoURL?: string;
 };
@@ -49,6 +62,27 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   cancelled: 'Cancelled',
 };
 
+/**
+ * The kitchen's side of an order at a store with owners: new → preparing → ready, or
+ * new → rejected (which also cancels it). Missing at stores without owners.
+ */
+export type StoreStatus = 'new' | 'preparing' | 'ready' | 'rejected';
+
+export const STORE_STATUS_LABELS: Record<StoreStatus, string> = {
+  new: 'New',
+  preparing: 'Preparing',
+  ready: 'Ready for pickup',
+  rejected: 'Declined',
+};
+
+/** users/{uid}. Store owners sign up in this portal; customers and couriers in the app. */
+export type UserProfile = {
+  id: string;
+  role: 'customer' | 'courier' | 'storeOwner';
+  name: string;
+  phone: string;
+};
+
 export type OrderItem = {
   menuItemID: string;
   name: string;
@@ -60,6 +94,7 @@ export type Order = {
   id: string;
   customerID: string;
   customerName: string;
+  customerPhone?: string;
   storeID: string;
   storeName: string;
   courierID?: string;
@@ -72,6 +107,7 @@ export type Order = {
   distanceKm?: number;
   deliveryAddress: Address;
   status: OrderStatus;
+  storeStatus?: StoreStatus | null;
   createdAt: Date;
   updatedAt: Date;
 };

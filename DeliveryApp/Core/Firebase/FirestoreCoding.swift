@@ -15,6 +15,8 @@ nonisolated enum FirestorePath {
     /// Field on `users/{uid}` holding the courier's current delivery, written in the
     /// same transaction that accepts an order, so a courier can't hold two at once.
     static let activeOrderID = "activeOrderID"
+    /// `users/{uid}.role` of accounts that run a store in the web portal (not a `UserRole`).
+    static let storeOwnerRole = "storeOwner"
 }
 
 /// Converts the app's Codable models to and from Firestore documents.
