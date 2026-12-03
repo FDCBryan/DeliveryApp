@@ -18,4 +18,8 @@ nonisolated struct AppUser: Identifiable, Codable, Hashable, Sendable {
     let role: UserRole
     var name: String
     var phone: String
+    /// Stores the customer hearted, newest first. Stored on `users/{uid}`; nil until the first one.
+    var favoriteStoreIDs: [String]? = nil
+
+    static let maxFavorites = 50
 }

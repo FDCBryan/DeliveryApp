@@ -57,6 +57,13 @@ final class FirebaseAuthRepository: AuthRepository {
         currentUser = nil
     }
 
+    func setFavoriteStores(_ storeIDs: [String]) async throws {
+        guard var user = currentUser else { throw AuthError.profileMissing }
+        try await users.document(user.id).updateData([FirestorePath.favoriteStoreIDs: storeIDs])
+        user.favoriteStoreIDs = storeIDs
+        currentUser = user
+    }
+
     private func loadProfile(uid: String) async throws -> AppUser {
         let snapshot = try await users.document(uid).getDocument()
         // Store owners sign up in the web portal; their accounts aren't for this app.

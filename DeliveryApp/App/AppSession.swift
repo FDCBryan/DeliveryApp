@@ -106,11 +106,36 @@ final class AppSession {
         let quote = try DeliveryPricing.quote(from: store, to: deliveryAddress, settings: deliverySettings)
         guard quote.fee == shownFee else { throw DeliveryQuoteError.feeChanged }
         let order = try await orders.placeOrder(
-            customer: user, store: store, items: cart.orderItems, deliveryAddress: deliveryAddress, quote: quote
+            customer: user, store: store, items: cart.orderItems, deliveryAddress: deliveryAddress, quote: quote,
+            storeNote: cart.storeNote
         )
         cart.clear()
         lastDeliveryAddress = deliveryAddress
         return order
+    }
+
+    func isFavorite(_ store: Store) -> Bool {
+        user?.favoriteStoreIDs?.contains(store.id) ?? false
+    }
+
+    /// Hearts or un-hearts a store. Updates right away and puts it back if saving fails.
+    func toggleFavorite(_ store: Store) async throws {
+        guard var user, user.role == .customer else { throw OrderError.notAllowed }
+        let previous = user
+        var ids = user.favoriteStoreIDs ?? []
+        if let index = ids.firstIndex(of: store.id) {
+            ids.remove(at: index)
+        } else {
+            ids = Array(([store.id] + ids).prefix(AppUser.maxFavorites))
+        }
+        user.favoriteStoreIDs = ids
+        self.user = user
+        do {
+            try await auth.setFavoriteStores(ids)
+        } catch {
+            if self.user?.id == previous.id { self.user = previous }
+            throw error
+        }
     }
 
     /// Courier claims a placed order. Throws `OrderError.alreadyTaken` if another courier got it first.
@@ -133,7 +158,7 @@ final class AppSession {
 
     /// In-memory backend with sample stores, menus, accounts and orders.
     static func mock(signedInAs user: AppUser? = nil) -> AppSession {
-        let auth = InMemoryAuthRepository(seed: MockData.accounts)
+        let auth = InMemoryAuthRepository(seed: MockData.accounts, signedIn: user)
         let session = AppSession(
             auth: auth,
             stores: InMemoryStoreRepository(stores: MockData.stores, menuItems: MockData.menuItems),

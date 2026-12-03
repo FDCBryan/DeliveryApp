@@ -10,6 +10,8 @@ protocol AuthRepository: AnyObject {
     func signIn(email: String, password: String) async throws -> AppUser
     func signUp(name: String, phone: String, email: String, password: String, role: UserRole) async throws -> AppUser
     func signOut() throws
+    /// Saves the signed-in user's favourite stores (`AppUser.favoriteStoreIDs`).
+    func setFavoriteStores(_ storeIDs: [String]) async throws
 }
 
 protocol StoreRepository: AnyObject {
@@ -23,7 +25,7 @@ protocol StoreRepository: AnyObject {
 }
 
 protocol OrderRepository: AnyObject {
-    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote) async throws -> Order
+    func placeOrder(customer: AppUser, store: Store, items: [OrderItem], deliveryAddress: Address, quote: DeliveryQuote, storeNote: String?) async throws -> Order
 
     /// Claims a placed order for a courier. Must be atomic: when two couriers accept
     /// the same order, exactly one succeeds and the other gets `OrderError.alreadyTaken`.

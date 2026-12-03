@@ -31,7 +31,7 @@ enum MockData {
               cuisine: "Mexican", deliveryMinutes: 30, tagline: "Tacos and burritos after dark"),
     ]
 
-    static let menuItems: [MenuItem] =
+    static let menuItems: [MenuItem] = addingOptions(to:
         menu("store-burger", [
             ("burger-classic", "Burgers", "Classic Burger", 899, "Beef patty, cheddar, lettuce, tomato, house sauce", true, true),
             ("burger-cheese", "Burgers", "Double Cheeseburger", 1199, "Two smashed patties, double cheese, pickles, onions", true, true),
@@ -79,7 +79,49 @@ enum MockData {
         ])
         + menu("store-closed", [
             ("taco-alpastor", "Tacos", "Al Pastor Taco", 399, "Pork, pineapple, onion, cilantro", true, true),
-        ])
+        ]))
+
+    /// Sample option groups: required choices (size, spice) and optional add-ons.
+    static let sampleOptions: [String: [OptionGroup]] = [
+        "burger-cheese": [
+            OptionGroup(id: "addons", name: "Add-ons", minChoices: 0, maxChoices: 3, options: [
+                .init(id: "bacon", name: "Bacon", price: 150),
+                .init(id: "cheese", name: "Extra cheese", price: 100),
+                .init(id: "egg", name: "Fried egg", price: 120),
+            ]),
+        ],
+        "noodle-pho": [
+            OptionGroup(id: "spice", name: "Spice level", minChoices: 1, maxChoices: 1, options: [
+                .init(id: "mild", name: "Mild", price: 0),
+                .init(id: "medium", name: "Medium", price: 0),
+                .init(id: "hot", name: "Hot", price: 0),
+            ]),
+        ],
+        "pizza-margherita": [
+            OptionGroup(id: "size", name: "Size", minChoices: 1, maxChoices: 1, options: [
+                .init(id: "10", name: "10-inch", price: 0),
+                .init(id: "14", name: "14-inch", price: 500),
+            ]),
+            OptionGroup(id: "extras", name: "Extras", minChoices: 0, maxChoices: 2, options: [
+                .init(id: "burrata", name: "Burrata", price: 350),
+                .init(id: "chili", name: "Chili oil", price: 50),
+            ]),
+        ],
+        "bakery-americano": [
+            OptionGroup(id: "milk", name: "Milk", minChoices: 0, maxChoices: 1, options: [
+                .init(id: "oat", name: "Oat milk", price: 75),
+                .init(id: "fresh", name: "Fresh milk", price: 50),
+            ]),
+        ],
+    ]
+
+    private static func addingOptions(to items: [MenuItem]) -> [MenuItem] {
+        items.map { item in
+            var item = item
+            item.optionGroups = sampleOptions[item.id]
+            return item
+        }
+    }
 
     private static func menu(
         _ storeID: String,

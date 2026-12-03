@@ -8,11 +8,12 @@ A web app in [`admin-portal/`](../admin-portal) for running DeliveryApp's stores
 |---|---|
 | **Dashboard** | Revenue and order counts for today and the last 7 days, orders by status, recent orders, number of users. Revenue counts delivered orders only. |
 | **Stores** | All stores, with open/closed and featured toggles. Flags any store whose location isn't set. |
-| **Store editor** | Name, cuisine, tagline and address. Also a **map** to pin the store's location (click, or drag the pin), the delivery time, the logo, and the **menu** (items, prices, categories, popular and available flags, order). |
+| **Store editor** | Name, cuisine, tagline and address. Also a **map** to pin the store's location (click, or drag the pin), the delivery time, the logo, and the **menu** (items, prices, categories, popular and available flags, order, and **options**). |
+| **Menu item options** | On each menu item: option groups such as **Size** (required, choose 1) or **Add-ons** (optional, up to 3), each option with an extra price (blank = free). The app asks for required choices before adding the item to the cart. |
 | **Delivery fees** | Base fee, the distance it covers, the price per km after that, and the maximum distance, with a preview of what customers pay. These rates apply to every store. |
 | **Opening hours** | On the store editor: per day, closed or one or two time ranges (Manila time). Outside them the app shows "Closed · Opens at 10:00" and orders are refused. Leave hours off to use only the open switch. |
 | **Store owners** | On the store editor (admins): link the store-owner accounts that run it. |
-| **Orders** (per store) | Live orders in three queues: **New** (Confirm or Decline), **Preparing** (Mark ready) and **Ready for pickup**, plus a switch to stop taking orders. |
+| **Orders** (per store) | Live orders in three queues: **New** (Confirm or Decline), **Preparing** (Mark ready) and **Ready for pickup**, plus a switch to stop taking orders. Each order shows the chosen options, item notes and the customer's note for the store. |
 
 ### For store owners
 
@@ -77,7 +78,7 @@ cd admin-portal && npm test
 cd admin-portal && npm run build
 ```
 
-The first runs the tests (money, delivery pricing, logo sizing, dashboard sums, store form, opening hours, store order queues); the second runs the type check and the production build.
+The first runs the tests (money, delivery pricing, logo sizing, dashboard sums, store form, opening hours, store order queues, menu item options); the second runs the type check and the production build.
 
 ## Not done yet
 

@@ -37,7 +37,7 @@ struct CartTests {
 
         cart.startNew(with: ramen, from: noodleStore)
         #expect(cart.store?.id == noodleStore.id)
-        #expect(cart.lines.map(\.id) == [ramen.id])
+        #expect(cart.lines.map(\.item.id) == [ramen.id])
     }
 
     @Test func soldOutOrMismatchedItemsAreRejected() {
@@ -51,9 +51,9 @@ struct CartTests {
     @Test func settingQuantityToZeroRemovesAndEmptiesStore() {
         var cart = Cart()
         cart.add(classic, from: burgerStore)
-        cart.setQuantity(5, for: classic.id)
+        cart.setQuantity(5, for: cart.lines[0].id)
         #expect(cart.quantity(of: classic.id) == 5)
-        cart.setQuantity(0, for: classic.id)
+        cart.setQuantity(0, for: cart.lines[0].id)
         #expect(cart.isEmpty)
         #expect(cart.store == nil)
         #expect(cart.subtotal == 0)
@@ -62,7 +62,7 @@ struct CartTests {
     @Test func quantityIsCapped() {
         var cart = Cart()
         cart.add(classic, from: burgerStore)
-        cart.setQuantity(99, for: classic.id)
+        cart.setQuantity(99, for: cart.lines[0].id)
         #expect(cart.quantity(of: classic.id) == Cart.maxQuantity)
         cart.add(classic, from: burgerStore)
         #expect(cart.quantity(of: classic.id) == Cart.maxQuantity)
@@ -71,7 +71,7 @@ struct CartTests {
     @Test func emptyCartCanStartWithAnyStore() {
         var cart = Cart()
         cart.add(classic, from: burgerStore)
-        cart.setQuantity(0, for: classic.id)
+        cart.setQuantity(0, for: cart.lines[0].id)
         #expect(cart.add(ramen, from: noodleStore) == .added)
     }
 }

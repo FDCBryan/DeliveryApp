@@ -2,11 +2,11 @@
 
 A food-delivery app for iPhone with two roles in one app:
 
-- **Customers** browse stores, order from one store at a time, pin where to deliver, pay cash on delivery and follow the order live.
+- **Customers** browse and search stores and dishes, keep favourites, choose options such as size and add-ons, add notes for the store, order from one store at a time, pin where to deliver, pay cash on delivery and follow the order live.
 - **Couriers** see waiting orders from every store, accept one, pick it up and deliver it.
 - **Store owners** confirm each order and mark it ready, in the web portal.
 
-Stores, menus, logos, opening hours and delivery rates are managed in a small **web portal**, by admins and by store owners. Prices are in Philippine pesos, and delivery fees depend on the distance from the store.
+Stores, menus (with options), logos, opening hours and delivery rates are managed in a small **web portal**, by admins and by store owners. Prices are in Philippine pesos, and delivery fees depend on the distance from the store.
 
 | Part | Built with | Where |
 |---|---|---|

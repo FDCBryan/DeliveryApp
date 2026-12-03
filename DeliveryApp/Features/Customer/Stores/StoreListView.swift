@@ -1,9 +1,14 @@
 import SwiftUI
 
-/// Marketplace home: search, cuisine filters, deals, popular stores, then every open store.
+/// Marketplace home: search (stores and dishes), cuisine filters, deals, favourites,
+/// popular stores, then every open store.
 struct StoreListView: View {
     @Environment(AppSession.self) private var session
     @State private var stores: [Store] = []
+    /// Menus of the open stores, loaded the first time the customer searches.
+    @State private var menus: [String: [MenuItem]] = [:]
+    @State private var menusLoaded = false
+    @State private var favoriteError: String?
     @State private var errorMessage: String?
     @State private var hasLoaded = false
     @State private var searchText = ""
@@ -17,23 +22,31 @@ struct StoreListView: View {
                         CuisineChips(cuisines: cuisines, selection: $selectedCuisine)
                     }
 
+                    if !dishMatches.isEmpty {
+                        SectionTitle(title: "Dishes")
+                        LazyVStack(spacing: 0) {
+                            ForEach(dishMatches) { match in
+                                NavigationLink(value: match.store) {
+                                    DishResultRow(match: match)
+                                }
+                                .buttonStyle(.plain)
+                                Divider()
+                            }
+                        }
+                        .padding(.horizontal)
+                    }
+
                     if isBrowsing {
                         if !promos.isEmpty {
                             PromoCarousel(promos: promos)
                         }
+                        if !favorites.isEmpty {
+                            SectionTitle(title: "Your favourites")
+                            storeRow(favorites)
+                        }
                         if !featured.isEmpty {
                             SectionTitle(title: "Popular near you")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 14) {
-                                    ForEach(featured) { store in
-                                        NavigationLink(value: store) {
-                                            FeaturedStoreCard(store: store)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                                .padding(.horizontal)
-                            }
+                            storeRow(featured)
                         }
                     }
 
@@ -44,6 +57,7 @@ struct StoreListView: View {
                                 StoreCard(store: store)
                             }
                             .buttonStyle(.plain)
+                            .overlay(alignment: .topTrailing) { heart(store) }
                         }
                     }
                     .padding(.horizontal)
@@ -53,10 +67,40 @@ struct StoreListView: View {
             .overlay { overlay }
             .safeAreaInset(edge: .bottom) { CartBar() }
             .navigationTitle("Stores")
-            .searchable(text: $searchText, prompt: "Search stores or cuisines")
+            .searchable(text: $searchText, prompt: "Search stores, cuisines or dishes")
             .navigationDestination(for: Store.self) { StoreMenuView(store: $0) }
             .task { await load() }
             .refreshable { await load() }
+            .task(id: searchText.isEmpty) {
+                if !searchText.isEmpty { await loadMenus() }
+            }
+            .alert("Couldn't save favourite", isPresented: Binding(get: { favoriteError != nil }, set: { if !$0 { favoriteError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(favoriteError ?? "")
+            }
+        }
+    }
+
+    private func storeRow(_ stores: [Store]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 14) {
+                ForEach(stores) { store in
+                    NavigationLink(value: store) {
+                        FeaturedStoreCard(store: store)
+                    }
+                    .buttonStyle(.plain)
+                    .overlay(alignment: .topTrailing) { heart(store) }
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    @ViewBuilder private func heart(_ store: Store) -> some View {
+        if session.user?.role == .customer {
+            FavoriteButton(store: store, compact: true, onError: { favoriteError = $0 })
+                .padding(8)
         }
     }
 
@@ -67,7 +111,7 @@ struct StoreListView: View {
             ProgressView()
         } else if stores.isEmpty {
             ContentUnavailableView("No stores open", systemImage: "storefront", description: Text("Check back later."))
-        } else if filteredStores.isEmpty {
+        } else if filteredStores.isEmpty && dishMatches.isEmpty && (menusLoaded || searchText.isEmpty) {
             ContentUnavailableView.search(text: searchText)
         }
     }
@@ -84,23 +128,53 @@ struct StoreListView: View {
 
     private var featured: [Store] { stores.filter(\.isFeatured) }
 
+    /// Hearted stores that are open, most recently hearted first.
+    private var favorites: [Store] {
+        (session.user?.favoriteStoreIDs ?? []).compactMap { id in stores.first { $0.id == id } }
+    }
+
+    private var dishMatches: [MenuSearch.Match] {
+        MenuSearch.matches(for: searchText, stores: storesInCuisine, menus: menus)
+    }
+
+    private var storesInCuisine: [Store] {
+        stores.filter { selectedCuisine == nil || $0.cuisine == selectedCuisine }
+    }
+
     private var promos: [Promo] { Promo.make(from: stores) }
 
+    /// Stores matching the search by name, cuisine or tagline, or with a dish whose name matches.
     private var filteredStores: [Store] {
         let query = searchText.trimmingCharacters(in: .whitespaces)
-        return stores.filter { store in
-            (selectedCuisine == nil || store.cuisine == selectedCuisine)
-                && (query.isEmpty
-                    || store.name.localizedCaseInsensitiveContains(query)
-                    || store.cuisine.localizedCaseInsensitiveContains(query)
-                    || store.tagline.localizedCaseInsensitiveContains(query))
+        let withDishes = MenuSearch.storeIDs(for: query, stores: storesInCuisine, menus: menus)
+        return storesInCuisine.filter { store in
+            query.isEmpty
+                || store.name.localizedCaseInsensitiveContains(query)
+                || store.cuisine.localizedCaseInsensitiveContains(query)
+                || store.tagline.localizedCaseInsensitiveContains(query)
+                || withDishes.contains(store.id)
         }
+    }
+
+    /// Loads every open store's menu once per list load, for dish search. A store whose menu
+    /// fails to load is just left out of dish results.
+    private func loadMenus() async {
+        guard !menusLoaded else { return }
+        for store in stores where menus[store.id] == nil {
+            if let menu = try? await session.stores.menu(storeID: store.id) {
+                menus[store.id] = menu
+            }
+        }
+        menusLoaded = !stores.isEmpty
     }
 
     private func load() async {
         await session.refreshDeliverySettings()
         do {
             stores = try await session.stores.openStores()
+            menus = [:]
+            menusLoaded = false
+            if !searchText.isEmpty { await loadMenus() }
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -285,6 +359,34 @@ struct StoreCard: View {
                 }
             }
         }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A dish that matched the search, with the store it's from.
+private struct DishResultRow: View {
+    let match: MenuSearch.Match
+
+    var body: some View {
+        HStack(spacing: 12) {
+            FoodArtwork(imageURL: match.item.imageURL, symbol: match.item.symbolName, seed: match.item.id, symbolSize: 20)
+                .frame(width: 56, height: 56)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(match.item.name)
+                    .font(.subheadline.weight(.semibold))
+                Text(match.store.name)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(match.item.priceText)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Brand.red)
+                .monospacedDigit()
+        }
+        .padding(.vertical, 8)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

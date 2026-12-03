@@ -21,7 +21,7 @@ struct CartView: View {
     @State private var isConfirmingClear = false
     @FocusState private var focusedField: Field?
 
-    private enum Field { case address, note }
+    private enum Field { case address, note, storeNote }
 
     private var trimmedAddress: String {
         addressLine.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -118,6 +118,14 @@ struct CartView: View {
                         withAnimation { session.cart.setQuantity(quantity, for: line.id) }
                     }
                 }
+            }
+
+            Section {
+                TextField("Note for the store (optional)", text: storeNote, axis: .vertical)
+                    .lineLimit(1...3)
+                    .focused($focusedField, equals: .storeNote)
+            } footer: {
+                Text("e.g. extra napkins, no utensils. Notes for single items are on each item.")
             }
 
             Section {
@@ -303,6 +311,12 @@ struct CartView: View {
         .background(.bar)
     }
 
+    /// Writes straight into the cart, so the note survives closing the sheet.
+    private var storeNote: Binding<String> {
+        Binding(get: { session.cart.storeNote },
+                set: { session.cart.storeNote = String($0.prefix(Note.orderLimit)) })
+    }
+
     private var canPlace: Bool {
         !isPlacing && !trimmedAddress.isEmpty && !session.cart.isEmpty && fee != nil && storeClosedText == nil
     }
@@ -339,7 +353,18 @@ private struct CartLineRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(line.item.name)
                     .font(.subheadline.weight(.semibold))
-                Text(Money.format(line.item.price))
+                if let options = line.optionsText {
+                    Text(options)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let note = line.note {
+                    Text("“\(note)”")
+                        .font(.caption)
+                        .italic()
+                        .foregroundStyle(.secondary)
+                }
+                Text(Money.format(line.unitPrice))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -390,7 +415,8 @@ private struct QuantityStepper: View {
 
 #Preview {
     let session = AppSession.mock(signedInAs: MockData.customer)
-    session.cart.add(MockData.menuItems[0], from: MockData.stores[0])
+    session.cart.add(MockData.menuItems[0], note: "No onions", from: MockData.stores[0])
+    session.cart.add(MockData.menuItems[1], selection: ["addons": ["bacon", "egg"]], from: MockData.stores[0])
     session.cart.add(MockData.menuItems[3], from: MockData.stores[0])
     return CartView()
         .environment(session)

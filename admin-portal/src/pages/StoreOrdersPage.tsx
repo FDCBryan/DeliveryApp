@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { getStore, rejectOrder, setStoreFlag, setStoreStatus, watchStoreOrders } from '../lib/data';
 import { describeDay, isWithinHours, manilaWeekdayAndMinute } from '../lib/hours';
 import { formatMoney } from '../lib/money';
+import { itemSummary, optionsText } from '../lib/options';
 import { groupStoreOrders, storeActions, storeOrderLabel, type StoreAction } from '../lib/storeOrders';
 import { useAuth } from '../lib/auth';
 import type { Order, Store } from '../lib/types';
@@ -61,10 +62,15 @@ export default function StoreOrdersPage() {
         <span className="muted">{order.createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
       </div>
       <ul className="items">
-        {order.items.map((item) => (
-          <li key={item.menuItemID}>{item.quantity}× {item.name}</li>
+        {order.items.map((item, index) => (
+          <li key={index}>
+            {item.quantity}× {item.name}
+            {optionsText(item) && <div className="muted small">{optionsText(item)}</div>}
+            {item.note && <div className="note">“{item.note}”</div>}
+          </li>
         ))}
       </ul>
+      {order.storeNote && <p className="note">Note: {order.storeNote}</p>}
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="muted">{storeOrderLabel(order)}</span>
         <b>{formatMoney(order.subtotal)}</b>
@@ -135,7 +141,7 @@ export default function StoreOrdersPage() {
                     <tr key={order.id}>
                       <td>{order.createdAt.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
                       <td>{order.customerName}</td>
-                      <td>{order.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}</td>
+                      <td>{order.items.map(itemSummary).join(', ')}</td>
                       <td>{storeOrderLabel(order)}</td>
                       <td className="num">{formatMoney(order.subtotal)}</td>
                     </tr>

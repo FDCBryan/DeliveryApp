@@ -9,6 +9,7 @@ Last updated: 2026-12-02
 | M3 — Courier flow: available → accept → picked up → delivered | ✅ Done |
 | M4 — Firebase backend, admin portal, distance-based fees, pesos | ✅ Done and live |
 | Roadmap Phase 1 — Stores take part in orders | 🚧 Built, not deployed |
+| Roadmap Phase 2 — Richer menus and ordering | 🚧 Built, not deployed |
 | M5 — Polish and TestFlight | ⏳ Next |
 | Later — notifications, payments, … | ⏳ Not started |
 
@@ -55,16 +56,25 @@ Dashboard, stores (create, edit, open/close, feature, delete), map pins for stor
 - **Checked end to end** in the emulator: owner sign-up, linking, hours, confirm, a courier refused before confirming and before ready, then pickup; the app shows the timeline.
 - **To go live:** deploy the rules and indexes, and the portal, together. App builds from before this change still work, but don't show the store's steps.
 
+### Menus and ordering (Phase 2, not deployed yet)
+- **Item options:** menu items can have option groups such as **Size** (required, choose 1) or **Add-ons** (optional, up to 3), each option with an extra price. Tapping an item opens its options, a note and a quantity; the + button still adds items without required choices in one tap. The same item with different options is a separate cart line.
+- **Special instructions:** a note on each item ("no onions") and a note for the store at checkout. The store sees both on its Orders page; the customer sees them on the order.
+- **Dish search:** the store search also finds dishes by name, description or category, and lists the stores that serve them.
+- **Favourite stores:** a heart on store cards and the store page, and a **Your favourites** row on the store list. Saved on the customer's profile (`favoriteStoreIDs`).
+- **Portal:** an option-group editor on each menu item; orders show options and notes.
+- **To go live:** deploy the rules and the portal. Old app builds ignore options: they add items at the base price with no choices. Ship the new app before adding options to live menus.
+
 ### Tests
-- **App:** 114 unit tests (Swift Testing), all passing. Parameterized tests count once. They cover:
+- **App:** 130 unit tests (Swift Testing), all passing. Parameterized tests count once. They cover:
   - order rules, including two couriers racing to accept
   - in-memory live updates
   - cart and checkout
   - delivery pricing and peso formatting
   - the store's steps and opening hours
+  - item options, notes, dish search and favourites
   - one full customer → courier → customer run
-- **Portal:** 26 tests, covering money, delivery pricing (the same example distances as the app), logo sizing, dashboard sums, the store form, opening hours and the store's order queues.
-- **Rules:** 60 automated tests in `firebase/rules-tests` against the emulator: admin-only writes, fees and distances, the order lifecycle, the store's steps, opening hours, and what owners can and can't change.
+- **Portal:** 30 tests, covering money, delivery pricing (the same example distances as the app), logo sizing, dashboard sums, the store form, opening hours, the store's order queues and menu item options.
+- **Rules:** 69 automated tests in `firebase/rules-tests` against the emulator: admin-only writes, fees and distances, the order lifecycle, the store's steps, opening hours, what owners can and can't change, option groups, order notes and favourites.
 
 ## Next — M5 polish and release
 
@@ -101,6 +111,7 @@ The full plan, with the order and how to build each feature, is in [ROADMAP.md](
 | Couriers | Open sign-up for now | v1 assumption |
 | Store owners | Run their store in the web portal; admins link them | 2026-12-02 |
 | Store's steps | Separate `storeStatus` (new → preparing → ready); couriers see orders after the store confirms | 2026-12-02 |
+| Item options | Option groups on the menu item; the chosen options are copied onto the order line and priced into `unitPrice` | 2026-12-03 |
 
 ## Known limitations
 

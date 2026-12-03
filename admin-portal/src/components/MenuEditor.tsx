@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { deleteMenuItem, listMenu, newMenuItemID, saveMenuItem, saveMenuOrder } from '../lib/data';
 import { formatMoney, moneyInput, parseMoney } from '../lib/money';
+import { formToGroups, groupRule, groupsToForm, type GroupForm } from '../lib/options';
 import type { MenuItem } from '../lib/types';
+import OptionGroupsEditor from './OptionGroupsEditor';
 
 /** The store's menu, grouped by category like the app's menu page. */
 export default function MenuEditor({ storeID }: { storeID: string }) {
@@ -90,6 +92,11 @@ export default function MenuEditor({ storeID }: { storeID: string }) {
                       <b>{item.name}</b> {item.isPopular && <span className="badge placed">Popular</span>}{' '}
                       {!item.isAvailable && <span className="badge cancelled">Sold out</span>}
                       <div className="muted">{item.details}</div>
+                      {(item.optionGroups ?? []).map((group) => (
+                        <div key={group.id} className="muted small">
+                          <b>{group.name}</b> ({groupRule(group)}): {group.options.map((o) => (o.price ? `${o.name} +${formatMoney(o.price)}` : o.name)).join(', ')}
+                        </div>
+                      ))}
                     </div>
                     <div className="row">
                       <b>{formatMoney(item.price)}</b>
@@ -128,6 +135,7 @@ function ItemForm({
   const [price, setPrice] = useState(moneyInput(item.price));
   const [isAvailable, setAvailable] = useState(item.isAvailable);
   const [isPopular, setPopular] = useState(item.isPopular);
+  const [groups, setGroups] = useState<GroupForm[]>(() => groupsToForm(item.optionGroups, moneyInput));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -136,7 +144,12 @@ function ItemForm({
     if (!name.trim()) return setError('Enter the item name.');
     if (!category.trim()) return setError('Enter a category, e.g. Burgers or Drinks.');
     if (cents === null) return setError('Price must be an amount like 8.99.');
-    const saved: MenuItem = { ...item, name: name.trim(), category: category.trim(), details: details.trim(), price: cents, isAvailable, isPopular };
+    const options = formToGroups(groups);
+    if ('error' in options) return setError(options.error);
+    const saved: MenuItem = {
+      ...item, name: name.trim(), category: category.trim(), details: details.trim(), price: cents, isAvailable, isPopular,
+      optionGroups: options.groups,
+    };
     setBusy(true);
     try {
       await saveMenuItem(saved);
@@ -173,6 +186,7 @@ function ItemForm({
         <label className="field full">Description<textarea value={details} onChange={(e) => setDetails(e.target.value)} /></label>
         <label className="check"><input type="checkbox" checked={isAvailable} onChange={(e) => setAvailable(e.target.checked)} />Available</label>
         <label className="check"><input type="checkbox" checked={isPopular} onChange={(e) => setPopular(e.target.checked)} />Popular</label>
+        <OptionGroupsEditor groups={groups} onChange={setGroups} />
       </div>
       {error && <p className="error">{error}</p>}
       <div className="row end" style={{ marginTop: 12 }}>

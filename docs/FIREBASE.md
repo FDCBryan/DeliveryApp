@@ -64,7 +64,7 @@ The emulator forgets everything when it stops. Add `--export-on-exit <dir>` and 
 
 ## Rules tests
 
-`firebase/rules-tests` checks `firestore.rules` against the Firestore emulator: pricing, the order lifecycle, the store's steps, opening hours, owners and admins. It starts and stops its own emulator:
+`firebase/rules-tests` checks `firestore.rules` against the Firestore emulator: pricing, the order lifecycle, the store's steps, opening hours, owners and admins, option groups, order notes and favourites. It starts and stops its own emulator:
 
 ```bash
 cd firebase/rules-tests && npm install && npm test
@@ -108,7 +108,7 @@ To remove an admin, delete their document.
 
 ## Known gaps
 
-- **Prices aren't re-checked on the server.** The rules check that the delivery fee matches the distance and that total = subtotal + fee. They can't add up item lines, though, so a modified app could send a wrong subtotal. Fixing this needs a Cloud Function, which requires the paid Blaze plan.
+- **Prices aren't re-checked on the server.** The rules check that the delivery fee matches the distance and that total = subtotal + fee. They can't add up item lines or option prices, though, so a modified app could send a wrong subtotal or skip a required option. Fixing this needs a Cloud Function, which requires the paid Blaze plan.
 - **Couriers can read a waiting order's customer phone.** The app hides it until the courier accepts, but the data is readable. Fix: move contact details into a sub-document only the assigned courier can read.
 - **A courier can clear their own `activeOrderID`** and take a second order. It affects only that courier.
 - **Couriers can read orders still waiting for their store.** The app hides them until the store confirms, but the rules let couriers read every placed order (the same gap as the customer's phone).

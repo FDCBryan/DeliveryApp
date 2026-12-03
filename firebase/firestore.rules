@@ -124,10 +124,13 @@ service cloud.firestore {
         && request.resource.data.phone is string && request.resource.data.phone.size() > 0;
 
       // Role is fixed at sign-up. Couriers write their own activeOrderID while
-      // accepting and finishing a delivery (same transaction as the order).
+      // accepting and finishing a delivery (same transaction as the order). Customers
+      // keep their hearted stores in favoriteStoreIDs (AppUser.maxFavorites).
       allow update: if signedIn() && request.auth.uid == userId
         && request.resource.data.role == resource.data.role
-        && request.resource.data.id == resource.data.id;
+        && request.resource.data.id == resource.data.id
+        && (request.resource.data.get('favoriteStoreIDs', null) == null
+          || (request.resource.data.favoriteStoreIDs is list && request.resource.data.favoriteStoreIDs.size() <= 50));
 
       allow delete: if false;
     }
@@ -172,7 +175,11 @@ service cloud.firestore {
         allow create, update: if (isAdmin() || ownsStore(storeId))
           && request.resource.data.id == itemId
           && request.resource.data.storeID == storeId
-          && request.resource.data.price is int && request.resource.data.price >= 0;
+          && request.resource.data.price is int && request.resource.data.price >= 0
+          // Choices such as size or add-ons (MenuOptions.swift); each option's price is
+          // checked by the app and the portal, not here (rules can't loop over a list).
+          && (request.resource.data.get('optionGroups', null) == null
+            || (request.resource.data.optionGroups is list && request.resource.data.optionGroups.size() <= 10));
         allow delete: if isAdmin() || ownsStore(storeId);
       }
     }
@@ -261,14 +268,17 @@ service cloud.firestore {
         || (hasRole('courier') && resource.data.status == 'placed')
         || ownsStore(resource.data.storeID));
 
-      // NOTE: rules can't add up the item lines, so the subtotal itself is not
-      // re-checked here. A Cloud Function should recompute prices (docs/FIREBASE.md, "Known gaps").
+      // NOTE: rules can't add up the item lines, so the subtotal itself (including option
+      // prices) is not re-checked here. A Cloud Function should recompute prices
+      // (docs/FIREBASE.md, "Known gaps"). Notes are free text for the store, capped in size.
       allow create: if hasRole('customer')
         && request.resource.data.id == orderId
         && request.resource.data.customerID == request.auth.uid
         && request.resource.data.status == 'placed'
         && unassigned(request.resource.data)
-        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 50
+        && (request.resource.data.get('storeNote', null) == null
+          || (request.resource.data.storeNote is string && request.resource.data.storeNote.size() <= 300))
         && exists(storePath())
         && openNow(get(storePath()).data)
         // A store with owners confirms each order first; others skip that step.
