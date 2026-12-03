@@ -42,6 +42,18 @@ protocol OrderRepository: AnyObject {
     func availableOrders() -> AsyncThrowingStream<[Order], Error>
     func courierOrders(courierID: String) -> AsyncThrowingStream<[Order], Error>
     func order(id: String) -> AsyncThrowingStream<Order?, Error>
+
+    // MARK: Live tracking and chat (roadmap Phase 3)
+
+    /// Saves the courier's position on their order. Only the assigned courier, while the
+    /// order is accepted or picked up.
+    func shareCourierPosition(_ position: CourierPosition, orderID: String) async throws
+    /// The courier's latest position, live; nil until they first share it.
+    func courierPosition(orderID: String) -> AsyncThrowingStream<CourierPosition?, Error>
+    /// The order's chat, oldest first, live.
+    func messages(orderID: String) -> AsyncThrowingStream<[ChatMessage], Error>
+    /// Sends a message as `sender`, who must be the order's customer or courier, while the chat is open.
+    func sendMessage(_ text: String, orderID: String, from sender: AppUser) async throws -> ChatMessage
 }
 
 /// Sign-up input after trimming and validation; shared by every `AuthRepository`.

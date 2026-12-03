@@ -19,6 +19,11 @@ nonisolated enum FirestorePath {
     static let storeOwnerRole = "storeOwner"
     /// Field on `users/{uid}`: the customer's favourite store IDs.
     static let favoriteStoreIDs = "favoriteStoreIDs"
+    /// orders/{id}/tracking/courier: `CourierPosition`, written by the assigned courier.
+    static let tracking = "tracking"
+    static let courierTracking = "courier"
+    /// orders/{id}/messages/{messageID}: `ChatMessage` between the customer and courier.
+    static let messages = "messages"
 }
 
 /// Converts the app's Codable models to and from Firestore documents.

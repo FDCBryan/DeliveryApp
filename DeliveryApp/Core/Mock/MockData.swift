@@ -159,4 +159,20 @@ enum MockData {
         delivered.updatedAt = delivered.createdAt.addingTimeInterval(35 * 60)
         return [placed1, placed2, delivered]
     }
+
+    #if DEBUG
+    /// Debug `-demoTracking YES`: the courier has accepted Ana's open Burger Barn order, is
+    /// part-way to the store and has sent a message, so the live map and chat have something
+    /// to show.
+    static func startDeliveryInProgress(in orders: any OrderRepository) async {
+        do {
+            let order = try await orders.accept(orderID: "order-1001", courier: courier)
+            let onTheWay = Coordinate(latitude: 14.5612, longitude: 121.0331)
+            try await orders.shareCourierPosition(CourierPosition(onTheWay, at: Date()), orderID: order.id)
+            _ = try await orders.sendMessage("Hi Ana, I'm on my way to Burger Barn now.", orderID: order.id, from: courier)
+        } catch {
+            print("Couldn't set up the tracking demo: \(error.localizedDescription)")
+        }
+    }
+    #endif
 }

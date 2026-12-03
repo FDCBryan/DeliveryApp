@@ -182,6 +182,8 @@ stores/{storeID}/menu/{itemID}   MenuItem
 storeLogos/{storeID}             { image: bytes ≤ 200 KB, contentType: jpeg|png, version }
 config/delivery                  DeliverySettings
 orders/{orderID}                 Order
+orders/{orderID}/tracking/courier         CourierPosition { latitude, longitude, updatedAt }
+orders/{orderID}/messages/{messageID}     ChatMessage { id, senderID, senderName, text, sentAt }
 ```
 
 | Screen | Query |
@@ -189,6 +191,8 @@ orders/{orderID}                 Order
 | Store list | `stores` where `isOpen == true` |
 | My orders | `orders` where `customerID == uid`, newest first (live) |
 | Order tracking | live listener on `orders/{id}` |
+| Courier on the map | live listener on `orders/{id}/tracking/courier` |
+| Order chat | `orders/{id}/messages` by `sentAt` (live) |
 | Courier — Available | `orders` where `status == "placed"`, oldest first (live) |
 | Courier — Active and History | `orders` where `courierID == uid`, by `updatedAt` (live) |
 | Portal — a store's orders | `orders` where `storeID == id`, newest first (live) |
@@ -211,6 +215,7 @@ The four combined filter-and-sort queries have composite indexes in `firebase/fi
 **Orders:**
 - **Create:** by a customer, for a store that is open now (switch on and within its hours). The fee and distance must match the store and customer pins at the current rates, and the total must equal subtotal + fee. `storeStatus` must be `new` if the store has owners, and absent otherwise.
 - **Update:** only the moves in the lifecycle above, by the right person, changing only `status`, `updatedAt` and, on accept, the courier fields. Store owners change only `storeStatus` and `updatedAt` (and `status`, when declining).
+- **Tracking and chat:** only the order's customer and assigned courier read `tracking` and `messages`. Only the assigned courier writes the position, and anyone writes a message only as themselves, both only while the order is `accepted` or `pickedUp`. Times must be within 5 minutes of the server's clock. Messages are 1–500 characters and are never edited or deleted.
 - **Tests:** `firebase/rules-tests` covers every rule above; see [FIREBASE.md](FIREBASE.md#rules-tests).
 
 ## Delivery pricing
@@ -246,7 +251,8 @@ The four combined filter-and-sort queries have composite indexes in `firebase/fi
   - delivery pricing, peso formatting and Firestore coding
   - the store's steps and opening hours
   - item options, notes, dish search and favourites
+  - arrival times, the location throttle and the chat rules
   - one full customer → courier run
 - **Portal:** Vitest tests for money, pricing, logos, dashboard sums, the store form, opening hours, the store's order queues and menu item options.
-- **Rules:** `firebase/rules-tests`, Vitest with `@firebase/rules-unit-testing` against the emulator. They cover pricing, the order lifecycle, the store's steps, opening hours, owners, admins, option groups, order notes and favourites.
+- **Rules:** `firebase/rules-tests`, Vitest with `@firebase/rules-unit-testing` against the emulator. They cover pricing, the order lifecycle, the store's steps, opening hours, owners, admins, option groups, order notes, favourites, the courier's location and the order chat.
 - **End to end:** two simulators, a customer and a courier, against the emulator or the live project.

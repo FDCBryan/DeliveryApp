@@ -5,6 +5,8 @@ import Foundation
 /// transaction will be in M4.
 final class InMemoryOrderRepository: OrderRepository {
     private var orders: [String: Order]
+    private var positions: [String: CourierPosition] = [:]
+    private var chats: [String: [ChatMessage]] = [:]
     private var observers: [UUID: () -> Void] = [:]
     private let now: () -> Date
     private let makeID: () -> String
@@ -47,7 +49,38 @@ final class InMemoryOrderRepository: OrderRepository {
         return moved
     }
 
+    func shareCourierPosition(_ position: CourierPosition, orderID: String) async throws {
+        guard let order = orders[orderID] else { throw OrderError.notFound }
+        guard order.isBeingTracked else { throw ChatError.closed }
+        positions[orderID] = position
+        notifyAll()
+    }
+
+    func sendMessage(_ text: String, orderID: String, from sender: AppUser) async throws -> ChatMessage {
+        guard let order = orders[orderID] else { throw OrderError.notFound }
+        let message = try Self.newMessage(text, in: order, from: sender, id: makeID(), at: now())
+        chats[orderID, default: []].append(message)
+        notifyAll()
+        return message
+    }
+
+    /// Checks who may send and when, shared with the Firestore backend.
+    nonisolated static func newMessage(_ text: String, in order: Order, from sender: AppUser, id: String, at now: Date) throws(ChatError) -> ChatMessage {
+        guard order.isParticipant(sender.id) else { throw .notAllowed }
+        guard order.chatIsOpen else { throw .closed }
+        guard let text = ChatMessage.clean(text) else { throw .empty }
+        return ChatMessage(id: id, senderID: sender.id, senderName: sender.name, text: text, sentAt: now)
+    }
+
     // MARK: Streams
+
+    func courierPosition(orderID: String) -> AsyncThrowingStream<CourierPosition?, Error> {
+        stream { repo in repo.positions[orderID] }
+    }
+
+    func messages(orderID: String) -> AsyncThrowingStream<[ChatMessage], Error> {
+        stream { repo in repo.chats[orderID] ?? [] }
+    }
 
     func customerOrders(customerID: String) -> AsyncThrowingStream<[Order], Error> {
         stream { repo in
@@ -75,6 +108,10 @@ final class InMemoryOrderRepository: OrderRepository {
 
     private func save(_ order: Order) {
         orders[order.id] = order
+        notifyAll()
+    }
+
+    private func notifyAll() {
         for notify in observers.values { notify() }
     }
 

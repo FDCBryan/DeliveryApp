@@ -10,6 +10,7 @@ Last updated: 2026-12-02
 | M4 — Firebase backend, admin portal, distance-based fees, pesos | ✅ Done and live |
 | Roadmap Phase 1 — Stores take part in orders | 🚧 Built, not deployed |
 | Roadmap Phase 2 — Richer menus and ordering | 🚧 Built, not deployed |
+| Roadmap Phase 3 — Live tracking and contact | 🚧 Built, not deployed |
 | M5 — Polish and TestFlight | ⏳ Next |
 | Later — notifications, payments, … | ⏳ Not started |
 
@@ -64,17 +65,26 @@ Dashboard, stores (create, edit, open/close, feature, delete), map pins for stor
 - **Portal:** an option-group editor on each menu item; orders show options and notes.
 - **To go live:** deploy the rules and the portal. Old app builds ignore options: they add items at the base price with no choices. Ship the new app before adding options to live menus.
 
+### Live tracking and contact (Phase 3, not deployed yet)
+- **Courier location:** while a delivery is accepted or picked up and the courier has the app open, their phone sends its position every 15 s, or sooner once they have moved 50 m (never more than every 5 s). It goes to `orders/{id}/tracking/courier`; the Active tab says "Sharing your location with the customer", or how to turn location on.
+- **Customer map:** the order screen shows the store, the customer's pin and the courier on a map, with "Arriving in about N min". The time is a straight-line estimate at 18 km/h, via the store (plus 3 min there) before pickup. After 2 minutes without an update the courier fades and the screen says when the location last updated.
+- **Call and chat:** the existing call buttons, plus **Message courier / Message customer** once a courier has accepted. Messages arrive live while the chat is open, can be sent until the order is delivered or cancelled, and stay readable afterwards. Up to 500 characters; never edited or deleted.
+- **Only the two of them:** the rules let only the order's customer and assigned courier read the location and the chat, and only the courier write the location, only while the order is on its way.
+- **Checked in the simulator** with `-demoTracking YES`: the customer's map, ETA and chat (sending included), and the courier's sharing row.
+- **To go live:** deploy the rules. Old app builds don't show the map or chat but keep working.
+
 ### Tests
-- **App:** 130 unit tests (Swift Testing), all passing. Parameterized tests count once. They cover:
+- **App:** 143 unit tests (Swift Testing), all passing. Parameterized tests count once. They cover:
   - order rules, including two couriers racing to accept
   - in-memory live updates
   - cart and checkout
   - delivery pricing and peso formatting
   - the store's steps and opening hours
   - item options, notes, dish search and favourites
+  - arrival times, how often the courier's position is sent, and who can chat when
   - one full customer → courier → customer run
 - **Portal:** 30 tests, covering money, delivery pricing (the same example distances as the app), logo sizing, dashboard sums, the store form, opening hours, the store's order queues and menu item options.
-- **Rules:** 69 automated tests in `firebase/rules-tests` against the emulator: admin-only writes, fees and distances, the order lifecycle, the store's steps, opening hours, what owners can and can't change, option groups, order notes and favourites.
+- **Rules:** 82 automated tests in `firebase/rules-tests` against the emulator: admin-only writes, fees and distances, the order lifecycle, the store's steps, opening hours, what owners can and can't change, option groups, order notes, favourites, the courier's location and the order chat.
 
 ## Next — M5 polish and release
 
@@ -93,7 +103,8 @@ The full plan, with the order and how to build each feature, is in [ROADMAP.md](
 
 - **Store owners creating stores:** owners run an existing store today; letting them create one (with admin approval) would use `StoreDraft`.
 - **Server-side checks:** a Cloud Function to recompute item prices. It needs the paid Blaze plan; see [FIREBASE.md](FIREBASE.md#known-gaps).
-- **Customer experience:** push notifications, live courier location, online payment, ratings.
+- **Customer experience:** push notifications (including for new chat messages), online payment, ratings.
+- **Tracking in the background:** the courier's location is sent only while the app is open; sending with the app in the background needs "Always" location permission and App Store review.
 - **Couriers:** approval before they can take orders. Today anyone can sign up as a courier.
 - **Content:** real promotions and real "Popular near you" ranking, which today are a banner built from store data and a flag on each store. Item and cover photos, which today are placeholders.
 
@@ -112,6 +123,7 @@ The full plan, with the order and how to build each feature, is in [ROADMAP.md](
 | Store owners | Run their store in the web portal; admins link them | 2026-12-02 |
 | Store's steps | Separate `storeStatus` (new → preparing → ready); couriers see orders after the store confirms | 2026-12-02 |
 | Item options | Option groups on the menu item; the chosen options are copied onto the order line and priced into `unitPrice` | 2026-12-03 |
+| Live tracking | One position document per order, written by the courier's phone while the app is open; arrival time from straight-line distance; chat in a subcollection, closed when the order finishes | 2026-12-03 |
 
 ## Known limitations
 
