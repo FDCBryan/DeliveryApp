@@ -25,7 +25,8 @@ DeliveryApp/
 ├─ App/                   AppSession (user, cart, delivery rates, checkout), RootView (role routing)
 ├─ Core/
 │  ├─ Models/             AppUser, Store, MenuItem/MenuSection, Order/OrderItem, OrderStatus, Address,
-│  │                      Cart, Money, DeliveryPricing, StoreDraft, WeeklyHours (opening hours), StoreStatus
+│  │                      Cart, Money, DeliveryPricing, StoreDraft, WeeklyHours (opening hours), StoreStatus,
+│  │                      MenuOptions (option groups, chosen options, notes), MenuSearch (dish search)
 │  ├─ Repositories/       AuthRepository, StoreRepository, OrderRepository (the only way to reach data)
 │  ├─ Firebase/           Firestore implementations, FirestoreCoding, FirebaseBackend
 │  └─ Mock/               In-memory implementations and MockData (sample stores, menus, accounts, orders)
@@ -104,13 +105,19 @@ struct MenuItem {                // stores/{storeID}/menu/{itemID}
     var details: String
     var isPopular: Bool
     var sortOrder: Int
+    var optionGroups: [OptionGroup]? // e.g. Size (minChoices 1, maxChoices 1), Add-ons (0…3)
 }
+
+struct OptionGroup { let id: String; var name: String; var minChoices, maxChoices: Int; var options: [Option] }
+struct Option { let id: String; var name: String; var price: Int }   // price is extra, centavos
 
 struct OrderItem {               // copied into the order, so later menu edits don't change it
     let menuItemID: String
     let name: String
-    let unitPrice: Int
+    let unitPrice: Int           // item price + chosen options
     var quantity: Int
+    var options: [ChosenOption]? // {group, name, price}
+    var note: String?            // "no onions", ≤ 200 characters
 }
 
 struct Order {                   // orders/{orderID}
@@ -126,6 +133,7 @@ struct Order {                   // orders/{orderID}
     let deliveryAddress: Address
     var status: OrderStatus
     var storeStatus: StoreStatus? // new → preparing → ready, or rejected; nil at stores without owners
+    var storeNote: String?       // the customer's note for the store, ≤ 300 characters
     let createdAt: Date
     var updatedAt: Date
 }
@@ -237,7 +245,8 @@ The four combined filter-and-sort queries have composite indexes in `firebase/fi
   - cart and checkout
   - delivery pricing, peso formatting and Firestore coding
   - the store's steps and opening hours
+  - item options, notes, dish search and favourites
   - one full customer → courier run
-- **Portal:** Vitest tests for money, pricing, logos, dashboard sums, the store form, opening hours and the store's order queues.
-- **Rules:** `firebase/rules-tests`, Vitest with `@firebase/rules-unit-testing` against the emulator. They cover pricing, the order lifecycle, the store's steps, opening hours, owners and admins.
+- **Portal:** Vitest tests for money, pricing, logos, dashboard sums, the store form, opening hours, the store's order queues and menu item options.
+- **Rules:** `firebase/rules-tests`, Vitest with `@firebase/rules-unit-testing` against the emulator. They cover pricing, the order lifecycle, the store's steps, opening hours, owners, admins, option groups, order notes and favourites.
 - **End to end:** two simulators, a customer and a courier, against the emulator or the live project.

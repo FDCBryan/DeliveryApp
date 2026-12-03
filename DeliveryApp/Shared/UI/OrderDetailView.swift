@@ -70,15 +70,26 @@ struct OrderDetailView: View {
             }
 
             Section("Items") {
-                ForEach(order.items, id: \.menuItemID) { item in
-                    HStack {
+                ForEach(Array(order.items.enumerated()), id: \.offset) { _, item in
+                    HStack(alignment: .firstTextBaseline) {
                         Text("\(item.quantity)×")
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
-                        Text(item.name)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.name)
+                            if let options = item.optionsText {
+                                Text(options).font(.caption).foregroundStyle(.secondary)
+                            }
+                            if let note = item.note {
+                                Text("“\(note)”").font(.caption).italic().foregroundStyle(.secondary)
+                            }
+                        }
                         Spacer()
                         Text(Money.format(item.lineTotal)).monospacedDigit()
                     }
+                }
+                if let note = order.storeNote {
+                    LabeledContent("Note for the store", value: note)
                 }
                 LabeledContent("Subtotal", value: Money.format(order.subtotal))
                 LabeledContent {

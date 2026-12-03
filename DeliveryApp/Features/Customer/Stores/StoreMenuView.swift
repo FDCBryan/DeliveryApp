@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A store's page: banner, store info, a pinned category bar, and the menu grouped by category.
-/// Items go into the cart with the + button; the cart bar at the bottom opens checkout.
+/// Tapping an item opens its options; the + button adds items without required choices
+/// straight away. The cart bar at the bottom opens checkout.
 struct StoreMenuView: View {
     let store: Store
 
@@ -12,8 +13,11 @@ struct StoreMenuView: View {
     @State private var hasLoaded = false
     /// True once the banner has scrolled under the navigation bar.
     @State private var isHeaderCollapsed = false
-    /// An item from this store tapped while the cart holds another store's items.
-    @State private var pendingItem: MenuItem?
+    /// An item from this store added while the cart holds another store's items.
+    @State private var pendingChoice: ItemChoice?
+    /// The item whose options sheet is open.
+    @State private var openItem: MenuItem?
+    @State private var favoriteError: String?
 
     private let bannerHeight: CGFloat = 240
 
@@ -38,7 +42,7 @@ struct StoreMenuView: View {
                     LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                         Section {
                             ForEach(sections) { section in
-                                MenuSectionView(section: section, scrollAnchorOffset: topInset + 56, onAdd: add)
+                                MenuSectionView(section: section, scrollAnchorOffset: topInset + 56, onAdd: quickAdd, onOpen: { openItem = $0 })
                             }
                         } header: {
                             VStack(spacing: 0) {
@@ -61,16 +65,32 @@ struct StoreMenuView: View {
         .safeAreaInset(edge: .bottom) { CartBar() }
         .confirmationDialog(
             "Start a new cart?",
-            isPresented: Binding(get: { pendingItem != nil }, set: { if !$0 { pendingItem = nil } }),
+            isPresented: Binding(get: { pendingChoice != nil }, set: { if !$0 { pendingChoice = nil } }),
             titleVisibility: .visible,
-            presenting: pendingItem
-        ) { item in
+            presenting: pendingChoice
+        ) { choice in
             Button("Start new cart") {
-                session.cart.startNew(with: item, from: store)
+                session.cart.startNew(with: choice.item, selection: choice.selection, note: choice.note,
+                                      quantity: choice.quantity, from: store)
             }
             Button("Keep current cart", role: .cancel) {}
-        } message: { item in
-            Text("Your cart has items from \(session.cart.store?.name ?? "another store"). Orders come from one store at a time. Clear it and add \(item.name) from \(store.name)?")
+        } message: { choice in
+            Text("Your cart has items from \(session.cart.store?.name ?? "another store"). Orders come from one store at a time. Clear it and add \(choice.item.name) from \(store.name)?")
+        }
+        .sheet(item: $openItem) { item in
+            MenuItemSheet(item: item, onAdd: add)
+        }
+        .alert("Couldn't save favourite", isPresented: Binding(get: { favoriteError != nil }, set: { if !$0 { favoriteError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(favoriteError ?? "")
+        }
+        .toolbar {
+            if session.user?.role == .customer {
+                ToolbarItem(placement: .primaryAction) {
+                    FavoriteButton(store: store, onError: { favoriteError = $0 })
+                }
+            }
         }
         .navigationTitle(isHeaderCollapsed ? store.name : "")
         .navigationBarTitleDisplayMode(.inline)
@@ -88,9 +108,20 @@ struct StoreMenuView: View {
         }
     }
 
-    private func add(_ item: MenuItem) {
-        if case .needsNewCart = session.cart.add(item, from: store) {
-            pendingItem = item
+    /// The + button: adds one straight away, or opens the options when the item has any.
+    private func quickAdd(_ item: MenuItem) {
+        if item.hasOptions {
+            openItem = item
+        } else {
+            add(ItemChoice(item: item))
+        }
+    }
+
+    private func add(_ choice: ItemChoice) {
+        let result = session.cart.add(choice.item, selection: choice.selection, note: choice.note,
+                                      quantity: choice.quantity, from: store)
+        if case .needsNewCart = result {
+            pendingChoice = choice
         }
     }
 
@@ -226,6 +257,7 @@ private struct MenuSectionView: View {
     /// so a category tap lands the title just below the pinned bar.
     let scrollAnchorOffset: CGFloat
     let onAdd: (MenuItem) -> Void
+    let onOpen: (MenuItem) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -239,7 +271,7 @@ private struct MenuSectionView: View {
                 .padding(.top, 20)
                 .padding(.bottom, 4)
             ForEach(section.items) { item in
-                MenuItemRow(item: item, onAdd: onAdd)
+                MenuItemRow(item: item, onAdd: onAdd, onOpen: onOpen)
                 Divider().padding(.leading)
             }
         }
@@ -249,6 +281,7 @@ private struct MenuSectionView: View {
 private struct MenuItemRow: View {
     let item: MenuItem
     let onAdd: (MenuItem) -> Void
+    let onOpen: (MenuItem) -> Void
 
     @Environment(AppSession.self) private var session
 
@@ -267,7 +300,7 @@ private struct MenuItemRow: View {
                 }
                 Spacer(minLength: 4)
                 if item.isAvailable {
-                    Text(Money.format(item.price))
+                    Text(item.priceText)
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(Brand.red)
                         .monospacedDigit()
@@ -289,7 +322,10 @@ private struct MenuItemRow: View {
         .padding(.horizontal)
         .padding(.vertical, 12)
         .opacity(item.isAvailable ? 1 : 0.55)
+        .contentShape(Rectangle())
+        .onTapGesture { if item.isAvailable { onOpen(item) } }
         .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Show options") { if item.isAvailable { onOpen(item) } }
         .sensoryFeedback(.increase, trigger: quantity)
     }
 
@@ -318,6 +354,39 @@ private struct MenuItemRow: View {
         .padding(6)
         .contentShape(Rectangle())
         .accessibilityLabel(quantity > 0 ? "Add another \(item.name), \(quantity) in cart" : "Add \(item.name) to cart")
+    }
+}
+
+/// Heart that adds the store to, or removes it from, the customer's favourites.
+struct FavoriteButton: View {
+    let store: Store
+    var compact = false
+    let onError: (String) -> Void
+
+    @Environment(AppSession.self) private var session
+
+    var body: some View {
+        let isFavorite = session.isFavorite(store)
+        Button {
+            Task {
+                do {
+                    try await session.toggleFavorite(store)
+                } catch {
+                    onError(error.localizedDescription)
+                }
+            }
+        } label: {
+            Image(systemName: isFavorite ? "heart.fill" : "heart")
+                .foregroundStyle(isFavorite ? Brand.red : (compact ? .white : .primary))
+                .font(compact ? .subheadline.weight(.bold) : .body)
+                .frame(width: compact ? 32 : nil, height: compact ? 32 : nil)
+                .background {
+                    if compact { Circle().fill(.black.opacity(0.35)) }
+                }
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isFavorite)
+        .accessibilityLabel(isFavorite ? "Remove \(store.name) from favourites" : "Add \(store.name) to favourites")
     }
 }
 

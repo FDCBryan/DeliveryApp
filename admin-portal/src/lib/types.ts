@@ -36,6 +36,19 @@ export type Store = {
   logoURL?: string;
 };
 
+/** A choice on a menu item, e.g. "Size" (choose 1) or "Add-ons" (up to 3). Same as the app's OptionGroup. */
+export type MenuOption = { id: string; name: string; /** Extra charge in centavos. */ price: number };
+
+export type OptionGroup = {
+  id: string;
+  name: string;
+  /** 0 = optional; 1 or more = required. */
+  minChoices: number;
+  /** At least 1 and at least minChoices. */
+  maxChoices: number;
+  options: MenuOption[];
+};
+
 export type MenuItem = {
   id: string;
   storeID: string;
@@ -48,6 +61,8 @@ export type MenuItem = {
   isPopular: boolean;
   sortOrder: number;
   imageURL?: string;
+  /** Missing or empty for items without choices. */
+  optionGroups?: OptionGroup[];
 };
 
 export type OrderStatus = 'placed' | 'accepted' | 'pickedUp' | 'delivered' | 'cancelled';
@@ -83,11 +98,18 @@ export type UserProfile = {
   phone: string;
 };
 
+/** An option the customer picked, copied onto the order line. */
+export type ChosenOption = { group: string; name: string; price: number };
+
 export type OrderItem = {
   menuItemID: string;
   name: string;
+  /** Item price plus chosen options, for one unit. */
   unitPrice: number;
   quantity: number;
+  options?: ChosenOption[];
+  /** The customer's instructions for this item. */
+  note?: string;
 };
 
 export type Order = {
@@ -108,6 +130,8 @@ export type Order = {
   deliveryAddress: Address;
   status: OrderStatus;
   storeStatus?: StoreStatus | null;
+  /** The customer's note for the store. */
+  storeNote?: string;
   createdAt: Date;
   updatedAt: Date;
 };

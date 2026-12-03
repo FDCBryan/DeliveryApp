@@ -17,6 +17,8 @@ nonisolated enum FirestorePath {
     static let activeOrderID = "activeOrderID"
     /// `users/{uid}.role` of accounts that run a store in the web portal (not a `UserRole`).
     static let storeOwnerRole = "storeOwner"
+    /// Field on `users/{uid}`: the customer's favourite store IDs.
+    static let favoriteStoreIDs = "favoriteStoreIDs"
 }
 
 /// Converts the app's Codable models to and from Firestore documents.

@@ -68,6 +68,8 @@ nonisolated struct MenuItem: Identifiable, Codable, Hashable, Sendable {
     var isPopular: Bool = false
     /// Position within the store's menu; Firestore returns items in this order.
     var sortOrder: Int = 0
+    /// Choices such as size or add-ons (`MenuOptions.swift`); nil or empty for none.
+    var optionGroups: [OptionGroup]? = nil
 }
 
 /// One titled group of menu items, e.g. "Burgers" or "Drinks".

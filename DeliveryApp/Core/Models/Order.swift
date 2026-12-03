@@ -4,20 +4,34 @@ import Foundation
 nonisolated struct OrderItem: Codable, Hashable, Sendable {
     let menuItemID: String
     let name: String
+    /// Item price plus the chosen options, for one unit.
     let unitPrice: Int
     var quantity: Int
+    /// Chosen options such as size or add-ons; nil when the item has none.
+    var options: [ChosenOption]? = nil
+    /// The customer's instructions for this item, e.g. "no onions".
+    var note: String? = nil
 
     var lineTotal: Int { unitPrice * quantity }
 
-    init(menuItemID: String, name: String, unitPrice: Int, quantity: Int) {
+    /// e.g. "Large, Extra cheese", or nil without options.
+    var optionsText: String? {
+        guard let options, !options.isEmpty else { return nil }
+        return options.map(\.name).joined(separator: ", ")
+    }
+
+    init(menuItemID: String, name: String, unitPrice: Int, quantity: Int, options: [ChosenOption]? = nil, note: String? = nil) {
         self.menuItemID = menuItemID
         self.name = name
         self.unitPrice = unitPrice
         self.quantity = quantity
+        self.options = options.flatMap { $0.isEmpty ? nil : $0 }
+        self.note = note
     }
 
-    init(_ item: MenuItem, quantity: Int) {
-        self.init(menuItemID: item.id, name: item.name, unitPrice: item.price, quantity: quantity)
+    init(_ item: MenuItem, quantity: Int, options: [ChosenOption] = [], note: String? = nil) {
+        self.init(menuItemID: item.id, name: item.name, unitPrice: item.unitPrice(with: options),
+                  quantity: quantity, options: options, note: note)
     }
 }
 
@@ -63,6 +77,8 @@ nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
     var status: OrderStatus
     /// nil at stores without owners; see `StoreStatus`.
     var storeStatus: StoreStatus? = nil
+    /// The customer's note for the store, e.g. "please add extra napkins".
+    var storeNote: String? = nil
     let createdAt: Date
     var updatedAt: Date
 
@@ -152,6 +168,7 @@ nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
         items: [OrderItem],
         deliveryAddress: Address,
         quote: DeliveryQuote,
+        storeNote: String? = nil,
         now: Date
     ) throws(OrderError) -> Order {
         guard customer.role == .customer else { throw .notAllowed }
@@ -180,6 +197,7 @@ nonisolated struct Order: Identifiable, Codable, Hashable, Sendable {
             deliveryAddress: deliveryAddress,
             status: .placed,
             storeStatus: store.hasOwners ? .new : nil,
+            storeNote: storeNote.flatMap { Note.clean($0, limit: Note.orderLimit) },
             createdAt: now,
             updatedAt: now
         )

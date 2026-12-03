@@ -11,8 +11,10 @@ final class InMemoryAuthRepository: AuthRepository {
     private let makeID: () -> String
     private(set) var currentUser: AppUser?
 
-    init(seed: [(email: String, password: String, user: AppUser)] = [], makeID: @escaping () -> String = { UUID().uuidString }) {
+    /// `signedIn` starts the repository already signed in as that user (demo launches and previews).
+    init(seed: [(email: String, password: String, user: AppUser)] = [], signedIn: AppUser? = nil, makeID: @escaping () -> String = { UUID().uuidString }) {
         self.makeID = makeID
+        self.currentUser = signedIn
         for entry in seed {
             accounts[Self.key(entry.email)] = Account(password: entry.password, user: entry.user)
         }
@@ -42,6 +44,15 @@ final class InMemoryAuthRepository: AuthRepository {
 
     func signOut() throws {
         currentUser = nil
+    }
+
+    func setFavoriteStores(_ storeIDs: [String]) async throws {
+        guard var user = currentUser else { throw AuthError.profileMissing }
+        user.favoriteStoreIDs = storeIDs
+        currentUser = user
+        if let key = accounts.first(where: { $0.value.user.id == user.id })?.key {
+            accounts[key] = Account(password: accounts[key]!.password, user: user)
+        }
     }
 
     private static func key(_ email: String) -> String {
