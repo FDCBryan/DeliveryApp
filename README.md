@@ -9,7 +9,7 @@ Stores, menus, logos and delivery rates are managed in a small **admin web porta
 
 | Part | Built with | Where |
 |---|---|---|
-| iOS app | SwiftUI, iOS 17+, Swift 6 concurrency | `DeliveryApp/`, tests in `DeliveryAppTests/` |
+| iOS app | SwiftUI, iOS 17+, Swift 6-style concurrency (Swift 5 mode, main actor by default) | `DeliveryApp/`, tests in `DeliveryAppTests/` |
 | Backend | Firebase Auth + Cloud Firestore (free Spark plan) | rules and indexes in `firebase/` |
 | Admin portal | React + Vite + Firebase JS SDK, on Firebase Hosting | `admin-portal/` → https://deliveryapp-acec8.web.app |
 

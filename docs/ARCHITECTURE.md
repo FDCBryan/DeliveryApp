@@ -8,7 +8,7 @@ How DeliveryApp is built. For what's done and what's next, see [STATUS.md](STATU
 |---|---|---|
 | App shape | One app; the role (customer or courier) is chosen at sign-up | One codebase and one sign-in, and the whole order flow can be tested in one place. Code is split by feature, so it could become two apps later. |
 | UI | SwiftUI, iOS 17+, `@Observable` | Modern, little boilerplate |
-| Concurrency | Swift 6 style: main actor by default, `async/await`, `AsyncThrowingStream` for live updates | Matches the project's build settings |
+| Concurrency | Swift 6 style in Swift 5 language mode: main actor by default, `async/await`, `AsyncThrowingStream` for live updates | Matches the project's build settings |
 | Backend | Firebase Auth + Cloud Firestore on the free Spark plan | Live updates on both sides, transactions for safe order acceptance, no server to run |
 | Data access | Repository protocols with two implementations, Firestore and in-memory | Previews, tests and demo mode run without the network |
 | Money | `Int` in minor units (centavos), shown as Philippine pesos (`₱1,234.50`, locale `en_PH`) | No floating-point rounding |

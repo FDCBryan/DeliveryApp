@@ -32,3 +32,6 @@ ui-debug.log
 
 # Firebase CLI deploy cache
 .firebase/
+
+# Firebase iOS config for the live project; copy it in locally, never commit
+DeliveryApp/GoogleService-Info.plist
